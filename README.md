@@ -100,7 +100,11 @@ The SAVED Thresholds
 Run the IDS and show a real alert (Using already decoded capture for now)
 
 ~/modbus-env/bin/python run.py detect work/paul_demo --config config/frozen_config.json --outdir work/paul_alerts
+
+
 ls work/paul_alerts
+
+
 ~/modbus-env/bin/python -c 'import pandas as pd; from pathlib import Path; p=Path("work/paul_alerts"); files=sorted(p.glob("*LEN*raw.csv"))+sorted(p.glob("*W0*raw.csv")); [(print("\n", f.name), print(pd.read_csv(f)[["rule_id","src","dst","observed","explanation"]].head(2).to_string(index=False))) for f in files]'
 
 
@@ -111,7 +115,10 @@ Finally the ML Experiment
 - It is something I tried to see whether a simple machine-learning model could learn a readable rule from traffic features.
 
 ml_experiments/decision_tree_experiment.py – groups traffic into 0.1-second windows and counts requests, reads and writes.
+
+
 ml_experiments/test_run/ml_features.csv – those counts for each time window.
+
 ~/h-drive/Modbus-IDS/original_code/train_decision_tree.py – the separate training script. Copy this into the GitHub ml_experiments/ folder if you want it available in the repository; do not claim it lives there already.
 
 Running the Training Features: is this
