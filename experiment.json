@@ -1,0 +1,23 @@
+{
+  "description": "Pre-registered evaluation of the Modbus TCP explainable detection prototype (E1 flooding: parsing vs generic; E2 writes: context vs no context; LEN specification rule).",
+  "frozen_config": "config/frozen_config.json",
+  "calibration": ["work/benign13"],
+  "captures": [
+    {"name": "benign14", "prefix": "work/benign14", "kind": "benign",
+     "note": "seen during design in audit Test C (its false alarms motivated the 0.1 s window) - NOT leakage-free"},
+    {"name": "benign15", "prefix": "work/benign15", "kind": "benign",
+     "note": "run once in Test C at 1 s only; did not influence design"},
+    {"name": "benign16", "prefix": "work/benign16", "kind": "benign", "note": "clean held-out, never inspected"},
+    {"name": "benign17", "prefix": "work/benign17", "kind": "benign", "note": "clean held-out, never inspected"},
+    {"name": "compromised_scada", "prefix": "work/scada0", "kind": "attack", "attacker": "185.175.0.3",
+     "logs": ["data/logs/compromised-scada_03-15-2023-1.csv",
+              "data/logs/compromised-scada_03-14-2023-2.csv",
+              "data/logs/compromised-scada_03-14-2023-3.csv"],
+     "logged_targets": ["185.175.0.4", "185.175.0.5", "185.175.0.8"],
+     "note": "attacker uses the legitimate SCADA IP; primary attack test"},
+    {"name": "external", "prefix": "work/ext0", "kind": "attack", "attacker": "185.175.0.7",
+     "logs": ["data/logs/external_02-01-2023-1.csv::185.175.0.4"],
+     "logged_targets": ["185.175.0.4"],
+     "note": "attacker has its own IP; reported separately (source IP is a confounder)"}
+  ]
+}
