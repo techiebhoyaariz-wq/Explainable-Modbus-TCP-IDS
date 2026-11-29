@@ -1,0 +1,19 @@
+Reproduction and verification report - generated 2026-11-27 15:28:25
+Project dir: /home/mushtaq4/h-drive/modbus-ids-prototype
+
+==============================================================================
+1. ENVIRONMENT AND AUTOMATED TESTS
+==============================================================================
+Python 3.12.3 | pandas 3.0.5 | numpy 2.5.3 | scapy 2.8.0
+frozen config: config/frozen_config.json sha256 ec19d423083950bfe8f9c548a1d34cbe128c74a8998aec7668e8af6f9f90b4f4
+archived run: config sha256 ec19d423083950bfe8f9c548a1d34cbe128c74a8998aec7668e8af6f9f90b4f4 | Python 3.13.16 | pandas 3.0.5 | scapy 2.8.0
+  frozen config unchanged since archived run: PASS
+pytest: 12 passed in 1.05s
+
+==============================================================================
+2. ATTACK LOGS (project copy vs copy inside the UNB dataset)
+==============================================================================
+compromised-scada_03-15-2023-1.csv     project 0703d796f3e9623d  dataset MISSING  CHECK
+compromised-scada_03-14-2023-2.csv     project a2051f588d19a0a6  dataset MISSING  CHECK
+compromised-scada_03-14-2023-3.csv     project 2f77392786da1646  dataset MISSING  CHECK
+external_02-01-2023-1.csv              project 75069d3594cb8d8b  dataset MISSING  CHECK

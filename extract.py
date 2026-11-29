@@ -155,8 +155,8 @@ def extract(pcap, out_prefix, port=502, write_packets=True, quiet=False):
     PORT = port
 
     t0 = time.time()
-    c = Counter()                    # packet-level counters
-    m = Counter()                    # message-level counters
+    c = Counter()                    # packet level counters
+    m = Counter()                    # message level counters
     flags_c = Counter()
     fc_req, fc_resp = Counter(), Counter()
     dirs = defaultdict(Direction)
@@ -170,7 +170,7 @@ def extract(pcap, out_prefix, port=502, write_packets=True, quiet=False):
     if pw:
         pw.writerow(PACKET_FIELDS)
 
-    cur = [0]                        # current frame number (for split-message counting)
+    cur = [0]                        #current frame number (for split-message counting)
 
     def emit(row, fc, is_req):
         m["decoded_messages"] += 1
@@ -246,6 +246,7 @@ def extract(pcap, out_prefix, port=502, write_packets=True, quiet=False):
         if not ds.buf:
             return
         buf = ds.buf
+
         if len(buf) >= 8:
             tid = parse_two_bytes(buf, 0)
             pid = parse_two_bytes(buf, 2)
@@ -257,8 +258,8 @@ def extract(pcap, out_prefix, port=502, write_packets=True, quiet=False):
                        msg_in_segment=0)
             pd_, f2 = decode_pdu(fc, buf[8:], is_req)
             row.update(pd_)
-            # A capture boundary may cut a valid message in half. Do not treat
-            # insufficient captured bytes as proof of a malformed Modbus PDU.
+            
+            #insufficient captured bytes as proof of a malformed Modbus PDU.
             if reason == "incomplete_at_end_of_capture":
                 f2 = [f for f in f2 if f not in ("pdu_len_mismatch", "pdu_len_unexpected")]
             fl = ["proto_id_nonzero"] if pid != 0 else []
@@ -331,6 +332,7 @@ def extract(pcap, out_prefix, port=502, write_packets=True, quiet=False):
                             sport=tcp.sport, dport=tcp.dport, stream=streams[sk],
                             direction="request" if is_req else "response",
                             tcp_seq=seq, tcp_payload_len=plen)
+            
             
             if ds.next_seq is None:
                 ds.next_seq = seq

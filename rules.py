@@ -29,7 +29,6 @@ DETECTORS = {
 }
 
 
-# --------------------------------------------------------------------------- loading
 def load_messages(prefix):
     m = pd.read_csv(prefix + "_messages.csv", low_memory=False)
     m["ts"] = m["ts"].astype(float)
@@ -49,7 +48,8 @@ def series_by_pair(df):
 
 
 def feature_series(kind, msgs, pkts):
-    """The event stream each rate detector counts, restricted to client->server:502 traffic."""
+    
+                                                  #The event stream each rate detector counts, restricted to client->server:502 traffic."""
     if kind == "L0":
         return series_by_pair(pkts[pkts["dport"] == MODBUS_PORT])
     if kind == "L1":
@@ -64,38 +64,51 @@ def window_counts(ts, w):
     return np.arange(1, len(ts) + 1) - np.searchsorted(ts, ts - w, side="right")
 
 
-# --------------------------------------------------------------------------- calibration
+
 def calibrate(prefixes, out_path):
-    """Derive every threshold from benign captures only, then freeze them in a JSON file."""
+                                                                                        #Derive threshold from benign packet only
+
     cfg = {"threshold_rule": "highest value in benign calibration + 1",
            "calibration_inputs": list(prefixes), "windows": list(WINDOWS),
            "incident_gap_s": INCIDENT_GAP, "rate": {}, "calibration_max": {}}
+    
     msgs = pd.concat([load_messages(p) for p in prefixes], ignore_index=True)
+
     pkts = pd.concat([load_packets(p) for p in prefixes], ignore_index=True)
+
     for kind in ("L0", "L1", "L2"):
         series = {}
+
         for p in prefixes:   # never let windows span two files
             mm, pp = load_messages(p), load_packets(p)
+
             for k, v in feature_series(kind, mm, pp).items():
                 series.setdefault(k, []).append(v)
+
         cfg["rate"][kind], cfg["calibration_max"][kind] = {}, {}
         for w in WINDOWS:
             mx = max(int(window_counts(a, w).max()) for arrs in series.values() for a in arrs if len(a))
             cfg["rate"][kind][str(w)] = mx + 1
             cfg["calibration_max"][kind][str(w)] = mx
+
+
     # W1 context: which (destination, function code, address) writes occur normally
     wr = msgs[(msgs["direction"] == "request") & msgs["func_code"].isin(WRITE_FCS)]
     known = sorted({(d, int(f), int(a)) for d, f, a in zip(wr["dst"], wr["func_code"], wr["address"].fillna(-1))})
+
     cfg["known_writes"] = [list(k) for k in known]
     wmax = 0
+
     for p in prefixes:
         mm = load_messages(p)
         w_ = mm[(mm["direction"] == "request") & mm["func_code"].isin(WRITE_FCS)]
         for _, g in w_.groupby(["src", "dst"]):
             wmax = max(wmax, int(window_counts(np.sort(g["ts"].values), 0.1).max()))
+
     cfg["write_burst"] = {"window_s": 0.1, "threshold": wmax + 1, "calibration_max": wmax}
     cfg["calibration_writes"] = int(len(wr))
     cfg["calibration_requests"] = int((msgs["direction"] == "request").sum())
+
     cfg["calibration_hours"] = round(sum(
         (lambda m: (m["ts"].max() - m["ts"].min()) / 3600)(load_messages(p)) for p in prefixes), 3)
     with open(out_path, "w") as f:
@@ -103,9 +116,8 @@ def calibrate(prefixes, out_path):
     return cfg
 
 
-# --------------------------------------------------------------------------- alert helpers
 def _group(times, gap):
-    """split sorted trigger times into runs whose consecutive gaps are < gap -> list of index lists"""
+                                                                 #split sorted trigger times into runs whose consecutive gaps list of index lists"""
     if not len(times):
         return []
     out, cur = [], [0]
@@ -147,24 +159,31 @@ def merge_incidents(alerts, gap=INCIDENT_GAP):
     return out
 
 
-# --------------------------------------------------------------------------- rate detectors
+
 def detect_rate(kind, msgs, pkts, cfg, window):
-    """L0 / L1 / L2: alert when the per-pair event count in `window` seconds reaches threshold."""
+   
     T = cfg["rate"][kind][str(window)]
     rule_id, unit = DETECTORS[kind]
+
     req = msgs[msgs["direction"] == "request"]
     alerts = []
+
     for (s, d), ts in feature_series(kind, msgs, pkts).items():
+
         c = window_counts(ts, window)
         hit = np.where(c >= T)[0]
+
         for grp in _group(ts[hit], window):
             idx = hit[grp]
+
             t0, t1 = ts[idx[0]], ts[idx[-1]]
             peak = int(c[idx].max())
+
             # supporting Modbus requests (if any were decoded) for the analyst
             sup = req[(req["src"] == s) & (req["dst"] == d) & (req["ts"] > t0 - window) & (req["ts"] <= t1)]
             fcs = dict(Counter(sup["func_code"].astype(int))) if len(sup) else {}
             stacked = int((sup["msg_in_segment"] > 0).sum()) if len(sup) else 0
+
             if kind == "L2":
                 why = (f"{peak} Modbus requests from {s} to {d} within {window:g} s "
                        f"(threshold {T} = benign maximum {T-1} + 1). Function codes {fcs}; "
@@ -173,6 +192,7 @@ def detect_rate(kind, msgs, pkts, cfg, window):
                 why = (f"{peak} {unit} from {s} to {d}:502 within {window:g} s "
                        f"(threshold {T} = benign maximum {T-1} + 1). "
                        f"This detector does not read Modbus content.")
+                
             alerts.append(dict(
                 rule_id=rule_id, detector=kind, window_s=window, src=s, dst=d,
                 trigger_start_ts=t0, trigger_end_ts=t1, start_utc=_utc(t0 - window), end_utc=_utc(t1),
@@ -184,18 +204,22 @@ def detect_rate(kind, msgs, pkts, cfg, window):
     return pd.DataFrame(alerts)
 
 
-# --------------------------------------------------------------------------- write detectors
+
 def _message_alerts(trig, kind, cfg, reasons_col=None):
-    """group triggering messages per pair into raw alerts"""
+  
     rule_id, unit = DETECTORS[kind]
+
     alerts = []
+
     for (s, d), g in trig.sort_values("ts").groupby(["src", "dst"]):
         ts = g["ts"].values
+
         for grp in _group(ts, MSG_GROUP_GAP):
             sub = g.iloc[grp]
             fcs = dict(Counter(sub["func_code"].astype(int)))
             addrs = dict(Counter(sub["address"].dropna().astype(int)).most_common(5))
             vals = dict(Counter(sub["value"].dropna().astype(int)).most_common(3)) if "value" in sub else {}
+
             if kind == "W0":
                 why = (f"{len(sub)} write request(s) from {s} to {d} (function codes {fcs}, "
                        f"addresses {addrs}). Rule fires on every write; it uses no context.")
@@ -228,6 +252,8 @@ def _message_alerts(trig, kind, cfg, reasons_col=None):
                     f"Example frame: {int(ex['frame'])}, MBAP length {int(ex['mbap_len'])}."
                 )
                 expected = "MBAP length == bytes present; protocol id 0; PDU size valid for the function code"
+
+
             alerts.append(dict(
                 rule_id=rule_id, detector=kind, window_s=None, src=s, dst=d,
                 trigger_start_ts=ts[grp[0]], trigger_end_ts=ts[grp[-1]],
@@ -236,6 +262,8 @@ def _message_alerts(trig, kind, cfg, reasons_col=None):
                 function_codes=json.dumps(fcs),
                 first_frame=int(sub["frame"].iloc[0]), last_frame=int(sub["frame"].iloc[-1]),
                 explanation=why))
+
+            
     return pd.DataFrame(alerts)
 
 
@@ -246,24 +274,34 @@ def detect_w0(msgs, cfg):
 
 def detect_w1(msgs, cfg):
     w = msgs[(msgs["direction"] == "request") & msgs["func_code"].isin(WRITE_FCS)].copy()
+
     if w.empty:
         return pd.DataFrame()
+    
     known = {tuple(k) for k in cfg["known_writes"]}
+
     T = cfg["write_burst"]["threshold"]
+
     reasons = defaultdict(list)
+
     for i, d, f, a in zip(w.index, w["dst"], w["func_code"], w["address"].fillna(-1)):
         if (d, int(f), int(a)) not in known:
             reasons[i].append(f"write to (FC{int(f)}, address {int(a)}) never seen for {d} in calibration")
+
     for i, f, v in zip(w.index, w["func_code"], w["value"]):
         if int(f) in LEGAL_VALUES and not pd.isna(v) and int(v) not in LEGAL_VALUES[int(f)]:
             reasons[i].append(f"illegal value for FC{int(f)}")
+
     for _, g in w.groupby(["src", "dst"]):
         g = g.sort_values("ts")
         c = window_counts(g["ts"].values, 0.1)
         for i in g.index[c >= T]:
             reasons[i].append(f"write burst >= {T} per 0.1 s")
+
     w["reasons"] = [";".join(reasons.get(i, [])) for i in w.index]
+
     trig = w[w["reasons"] != ""]
+
     return _message_alerts(trig, "W1", cfg) if len(trig) else pd.DataFrame()
 
 
@@ -273,8 +311,8 @@ def detect_len(msgs, cfg):
 
 
 def run_all(prefix, cfg):
-    """run every detector on one capture; returns {name: raw alert DataFrame}"""
-    msgs, pkts = load_messages(prefix), load_packets(prefix)
+    
+    msgs, pkts = load_messages(prefix), load_packets(prefix)   #Every detector run one one packet
     out = {}
     for kind in ("L0", "L1", "L2"):
         for w in WINDOWS:
@@ -282,7 +320,7 @@ def run_all(prefix, cfg):
     out["W0"] = detect_w0(msgs, cfg)
     out["W1"] = detect_w1(msgs, cfg)
     out["LEN"] = detect_len(msgs, cfg)
-    # Even a detector with zero alerts must produce a CSV with a readable header.
+                                                 #Even a detector with zero alerts must produce a CSV with a readable header.
     for name, alerts in out.items():
         if alerts.empty and len(alerts.columns) == 0:
             out[name] = pd.DataFrame(columns=ALERT_COLUMNS)
