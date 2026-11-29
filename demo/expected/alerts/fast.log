@@ -1,0 +1,10 @@
+03/26/2023-09:10:30.196955  [**] [1:1000200:1] MB-WRITE-000 Modbus write request (FC5) [**] [Classification: Policy] [Priority: 3] {TCP} 185.175.0.2 -> 185.175.0.5
+03/26/2023-09:11:31.400730  [**] [1:1000200:1] MB-WRITE-000 Modbus write request (FC5) [**] [Classification: Policy] [Priority: 3] {TCP} 185.175.0.2 -> 185.175.0.5
+03/26/2023-09:23:41.023728  [**] [1:1000200:1] MB-WRITE-000 Modbus write request (FC6) [**] [Classification: Policy] [Priority: 3] {TCP} 185.175.0.2 -> 185.175.0.5
+03/26/2023-09:23:46.120632  [**] [1:1000200:1] MB-WRITE-000 Modbus write request (FC6) [**] [Classification: Policy] [Priority: 3] {TCP} 185.175.0.2 -> 185.175.0.5
+03/26/2023-09:23:51.216571  [**] [1:1000200:1] MB-WRITE-000 Modbus write request (FC6) [**] [Classification: Policy] [Priority: 3] {TCP} 185.175.0.2 -> 185.175.0.5
+03/26/2023-09:23:56.313087  [**] [1:1000200:1] MB-WRITE-000 Modbus write request (FC6) [**] [Classification: Policy] [Priority: 3] {TCP} 185.175.0.2 -> 185.175.0.5
+03/26/2023-10:21:25.117660  [**] [1:1000301:1] MB-LEN-001 Malformed Modbus message (FC1) [**] [Classification: Protocol Anomaly] [Priority: 2] {TCP} 185.175.0.5 -> 185.175.0.2
+03/26/2023-12:10:37.430885  [**] [1:1000301:1] MB-LEN-001 Malformed Modbus message (FC1) [**] [Classification: Protocol Anomaly] [Priority: 2] {TCP} 185.175.0.5 -> 185.175.0.2
+03/26/2023-13:53:52.142029  [**] [1:1000301:1] MB-LEN-001 Malformed Modbus message (FC1) [**] [Classification: Protocol Anomaly] [Priority: 2] {TCP} 185.175.0.5 -> 185.175.0.2
+03/26/2023-15:32:04.979862  [**] [1:1000301:1] MB-LEN-001 Malformed Modbus message (FC1) [**] [Classification: Protocol Anomaly] [Priority: 2] {TCP} 185.175.0.5 -> 185.175.0.2

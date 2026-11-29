@@ -1,182 +1,283 @@
-The system analyses recorded Modbus/TCP traffic on TCP port 502 from CICModbusDataset2023. It decodes network traffic, checks for flooding, suspicious write operations and malformed Modbus messages, generates understandable alerts, and compares detections with labelled attack logs
+# Explainable Modbus/TCP intrusion detection
 
-The Work I had Created: is the custom parser, detection rules, alert explanations and evaluation code. The PCAP files and attack logs were recorded by the dataset researchers. The idea is to take recorded network traffic, work out what Modbus messages are being sent, and then look for unusual activity. I'm mainly looking at query flooding, suspicious write operations and malformed Modbus messages.
-I used CICModbusDataset2023 for the network captures and attack logs. I didn't generate those PCAPs myself. What I've built is the parser, the detection rules and the code that evaluates the results.
+My final-year Cyber Security project at Lancaster University.
 
-What Each File does:
+I take recorded industrial network traffic, work out which Modbus messages are being sent,
+and look for three kinds of suspicious activity: **query flooding**, **suspicious write
+operations** and **malformed Modbus messages**. Every alert says which rule fired, what it
+saw, what it expected, and why that's suspicious, so an analyst can check it against the
+packets.
 
-- **extract.py** : reads  the PCAP files and “extracts the Modbus TCP DATA”
-- 
-- **rules.py:**</u>  this runs ALL the experiments, so  L0, L1, L2… and W0, W1 and finally LEN
-- 
-- **evaluate.py**:</u> this is what **Matched the ALERTS** to **attack labels**, **then METRICS are calculated like TP, FN FP, Recall etc**
-- 
-- **experiment.py**:</u>  this executes “configured experiment”
-- 
-- **run.py:**   this is the **MAIN COMMAND LINE INTERFACE!**
-- 
-- **frozen_config.json**:is where the FIXED Threshold, calibrated from BENIGN traffic stores (NOTE: why did we use benign to calibrate it)
-- 
-- **reproduce_and_verify.py:** this is what **RUNS the Original Experimental Results**
-- 
-- **finalize_outputs.py**:  this is what **shows the “supporting evidence”**
+The traffic and attack logs come from **CICModbusDataset2023** (Canadian Institute for
+Cybersecurity). I didn't record them. What I built is the parser, the detection rules, the
+alert explanations and the code that scores the alerts against the dataset's attack logs.
 
+---
 
+## Run the demo
 
+On a Lancaster Linux VDI, from any folder:
 
-NOTE: run.py is just the command-line entry point... experiment.py just runs the full experiment
-
-The Detection Rules:
-L0	All TCP packets sent to port 502, including TCP control packets. No Modbus decoding.
-L1	TCP packets with data sent to port 502. Still no Modbus decoding.
-L2	Actual decoded Modbus requests. A TCP packet can contain more than one request.
-W0	Every Modbus write request. This is the simple baseline.
-W1	Writes that look unusual: a previously unseen write target, an illegal value where checked, or too many writes in a short period.
-LEN	Malformed Modbus messages, including inconsistent declared lengths.
-
-
-For flooding, window_counts() counts how many events fall inside a moving 0.1-second or 1-second window. detect_rate() compares those counts with the saved threshold and decides whether to raise an alert.
-
-MBAP validation means checking the Modbus TCP header: transaction ID, protocol ID, declared length and unit ID, and whether the message structure is consistent with what was received. The parser also has to deal with messages split between TCP segments and multiple messages stacked together.
-
-Why I used benign13: I needed an example of normal traffic to work out the thresholds. I used the dataset's benign13 capture for that, then kept benign14 to benign17 for testing normal traffic that hadn't been used to set those thresholds.
-
-
-Frozen configuration (config/frozen_config.json) just means I saved those thresholds and didn't change them after seeing the attack results, so didn't need to keep changing them!
-
-Walkthrough
-
+```bash
 cd ~/h-drive/modbus-ids-prototype
-ls
+./demo.sh
+```
+
+It takes under a minute. It checks the machine, runs the tests, decodes a small capture,
+runs every detector on it, prints the alerts, re-runs the Decision Tree experiment and shows
+the saved E1/E2 results. Each part can also be run on its own:
+
+| Command | What it does | Live or saved? |
+|---|---|---|
+| `./demo.sh check` | Checks Python, packages and files are in place | live |
+| `./demo.sh tests` | Runs the automated tests | live |
+| `./demo.sh parse` | Decodes `demo/data/demo_slice.pcap` into Modbus messages | live |
+| `./demo.sh detect` | Runs L0, L1, L2, W0, W1 and LEN on those messages | live |
+| `./demo.sh alerts` | Replays those alerts one by one, then the full evidence for the key ones | live |
+| `./demo.sh suricata` | Generates the Suricata rules; runs them if Suricata is installed | live |
+| `./demo.sh ml` | Re-runs the Decision Tree feasibility experiment | live |
+| `./demo.sh results` | Shows the E1/E2 results from my original experiment | **saved** |
+| `./demo.sh full` | Same as parse + detect, on the whole compromised-IED capture (2–3 min) | live |
+| `./demo.sh saved` | Shows only saved outputs. Needs nothing but plain `python3` | **saved** |
+
+"Live" means the output is produced at that moment, and the alert files have that time on
+them. "Saved" means I'm showing a file from an earlier run, and the screen says so.
+
+### First time on a machine
+
+```bash
+cd ~/h-drive/modbus-ids-prototype
+./setup.sh            # once per project copy: installs packages from wheelhouse/, offline
+./demo.sh prepare     # once: builds the demo capture and the evidence files
+./demo.sh check       # should end with "ok  ready"
+```
+
+**Why there's no venv:** a venv in `~/modbus-env` sits on one VDI's local disk and is gone
+when I get a different machine. Instead, `setup.sh` installs the exact package versions
+listed in `requirements-lock.txt` into `vendor/`, inside the project on my H-drive, from
+the wheel files in `wheelhouse/`. No internet is used. If a VDI can't use `vendor/`,
+`demo.sh` notices and rebuilds it from `wheelhouse/` on that machine's local disk, still
+offline. It needs Python 3.12, which is what the VDIs have.
+
+On a fresh clone that has no `wheelhouse/`, run `./setup.sh --download` once with internet.
+
+---
+
+## The command-line tool
+
+`demo.sh` just runs the tool in a sensible order. The tool itself is `./modbus-ids`:
+
+```bash
+./modbus-ids extract capture.pcap work/cap/cap      # PCAP -> Modbus messages
+./modbus-ids detect work/cap/cap                    # all rules; saved as work/runs/<UTC time>_cap/
+./modbus-ids stream latest --delay 0.3              # alerts one at a time, oldest first, by severity colour
+./modbus-ids show latest 4                          # full evidence for alert #4
+./modbus-ids show latest --rule MB-LEN-001          # the first alert of a rule
+./modbus-ids alerts work/runs/<run> --format table  # per-rule summary
+./modbus-ids suricata-rules                         # the same calibration as a Suricata ruleset
+./modbus-ids --help
+```
+
+This is how I'd work through alerts as an analyst: watch them come in (`stream`), then open
+the ones that matter (`show`). Progress goes to stderr as timestamped log lines and results
+go to stdout, so either can be saved or piped. Colour is only used in a terminal (and never
+if `NO_COLOR` is set). The tool exits with 0 on success and 1 on an error.
+
+**Every run is kept.** `detect` writes each run to its own folder, `work/runs/<UTC time>_<capture>/`:
+
+- `fast.log`: one line per alert, in Suricata's fast.log layout:
+  ```
+  03/26/2023-10:05:00.000000  [**] [1:1000201:1] MB-WRITE-001 Unusual Modbus write (FC5) [**] [Classification: Unauthorized Command] [Priority: 1] {TCP} 185.175.0.2 -> 185.175.0.5
+  ```
+- `eve.json`: one JSON event per alert, in Suricata's EVE layout (`timestamp`, `src_ip`,
+  `dest_ip`, `alert.signature_id`, `alert.severity` ...), plus my own evidence under
+  `modbus_ids`: alert ID, observed and expected values, function codes, PCAP frame numbers and
+  the explanation. A SIEM such as Splunk or Elastic can ingest it directly.
+- `run.json`: what was run: input, config SHA-256, `rules.py` SHA-256, alerts per rule.
+- the per-rule CSVs from `run.py detect`.
+
+Every run's alerts are also appended to `work/logs/eve.json` and `work/logs/fast.log`, the
+way a sensor keeps one long-running log. `work/runs/LATEST` points at the newest run.
+
+Rule IDs, severities, classifications and ATT&CK for ICS techniques are in
+`config/rule_metadata.json`. They label alerts; they don't change what is detected.
+
+| Rule | ID | Severity | ATT&CK for ICS |
+|---|---|---|---|
+| L0 GEN-TCP-RATE | 1000001 | medium | T0814 Denial of Service |
+| L1 GEN-DATA-RATE | 1000002 | medium | T0814 Denial of Service |
+| L2 MB-FLOOD-001 | 1000101 | high | T0814 Denial of Service |
+| W0 MB-WRITE-000 | 1000200 | low | – (baseline: every write) |
+| W1 MB-WRITE-001 | 1000201 | high | T0855 Unauthorized Command Message; T0806 Brute Force I/O when it's a burst |
+| LEN MB-LEN-001 | 1000301 | medium | – |
+
+---
+
+## Running the same rules in Suricata
+
+`./modbus-ids suricata-rules` turns the frozen calibration into `suricata/modbus-ids.rules`,
+so Suricata can apply the same detection on a live industrial network. The output is
+Suricata's own `eve.json`, which `./modbus-ids stream` and `show` also read. Writes, write
+bursts, floods and malformed messages carry over; the differences (Suricata counts in whole
+seconds, and checks the first Modbus message in each TCP segment) and how I tested it are in
+[`suricata/README.md`](suricata/README.md).
 
-My project takes recorded Modbus TCP network traffic, decodes the messages, checks for flooding and suspicious writes, and gives an explanation when it raises an alert. The alerts are then compared with traffic logs.
+---
 
-- modbus_ids/extract.py – parsing the traffic.
-- modbus_ids/rules.py – detection rules.
-- modbus_ids/evaluate.py – checking alerts against attack logs.
-- modbus_ids/experiment.py – running the configured evaluation.
-- config/frozen_config.json – unchanged calibration settings.
-- run.py – the command used to start each stage.
+## How it works
+
+```
+PCAP  --extract.py-->  messages.csv + packets.csv  --rules.py-->  alerts (CSV, with explanations)
+                                                                        |
+                                    attack logs  --evaluate.py-->  metrics (per detector)
+```
 
+**`modbus_ids/extract.py`: the parser.** It reads the PCAP one packet at a time with
+Scapy. For each direction of each TCP connection on port 502, it puts the bytes back in
+order, so it can handle a message split across two packets, several messages stacked in one
+packet, retransmissions and reused connections. It decodes the 7-byte MBAP header
+(transaction ID, protocol ID, length, unit ID) itself, then the function code, address,
+quantity and value. If the declared length doesn't match the bytes that are actually there,
+the message is kept and flagged rather than thrown away. Output: one CSV row per Modbus
+message and one per TCP packet.
 
-The PARSER Running
-
-Open modbus_ids/extract.py. Explain how it reads the PCAP, follows TCP byte streams, checks the MBAP header and writes structured messages.
-
-For this example is a compromised IED packet capture:  
-
-~/modbus-env/bin/python run.py extract "$HOME/h-drive/Modbus Dataset/attack/compromised-ied/trust-scada-hmi/trust-scada-network-captures/veth3efd353-10.pcap" work/paul_demo
-
-
-Showing the Extraction Summary
-
-cat work/paul_demo_summary.txt   - this will create 3 packets so
-
-work/paul_demo_packets.csv – information about TCP packets.
-work/paul_demo_messages.csv – decoded Modbus requests and responses.
-work/paul_demo_summary.txt – processing counts
-
-src and dst are the communicating IP addresses; direction tells us request or response.
-func_code says what the device is doing; address and value show which coil/register is involved and the value where applicable
-mbap_len is the length declared in the Modbus header and flags records parsing problems
-
-The Detection Code:
-- modbus_ids/rules.py.
-
-rules.py
-
-This command will point to the functions I implemented  
-
-window_counts(), detect_rate(), detect_w0(), detect_w1() and detect_len()
-
-L0, L1 and L2 all count events over the same period. The difference is what they're counting. L0 counts all TCP packets to the Modbus port, L1 only TCP packets with data, and L2 the actual decoded Modbus requests.
-
-Window_Counts():  L0, L1 and L2 all count events over the same period. The difference is what they're counting. L0 counts all TCP packets to the Modbus port, L1 only TCP packets with data, and L2 the actual decoded Modbus requests.
-
-The SAVED Thresholds
-- cat config/frozen_config.json
-
-
-Run the IDS and show a real alert (Using already decoded capture for now)
-
-~/modbus-env/bin/python run.py detect work/paul_demo --config config/frozen_config.json --outdir work/paul_alerts
-
-
-ls work/paul_alerts
-
-
-~/modbus-env/bin/python -c 'import pandas as pd; from pathlib import Path; p=Path("work/paul_alerts"); files=sorted(p.glob("*LEN*raw.csv"))+sorted(p.glob("*W0*raw.csv")); [(print("\n", f.name), print(pd.read_csv(f)[["rule_id","src","dst","observed","explanation"]].head(2).to_string(index=False))) for f in files]'
-
-
-The alert says which rule triggered, which devices were involved, what the IDS observed and why it considered that activity suspicious. It also keeps timestamps and packet-frame references, so an analyst can trace the evidence
-
-
-Finally the ML Experiment
-- It is something I tried to see whether a simple machine-learning model could learn a readable rule from traffic features.
-
-ml_experiments/decision_tree_experiment.py – groups traffic into 0.1-second windows and counts requests, reads and writes.
-
-
-ml_experiments/test_run/ml_features.csv – those counts for each time window.
-
-~/h-drive/Modbus-IDS/original_code/train_decision_tree.py – the separate training script. Copy this into the GitHub ml_experiments/ folder if you want it available in the repository; do not claim it lives there already.
-
-Running the Training Features: is this
-- (cd ml_experiments/test_run && ~/modbus-env/bin/python "$HOME/h-drive/Modbus-IDS/original_code/train_decision_tree.py")
-
-
-Evaluating the Rules
-- modbus_ids/evaluate.py and modbus_ids/experiment.py
-
-
-
-I compare the IDS alerts with the dataset's attack logs. I look at two things: whether a whole logged attack episode was detected, and which one-second evaluation intervals were correctly or incorrectly flagged
-NOTE: attack episode is one attack occurrence, grouped from its log entries. A one second evaluation interval is a one-second slice used to score alerts against the recorded attack activity.
-
-
-
-
-Questions to Check
-
-Does the TCP reassembly and MBAP parsing make sense, particularly for incomplete or stacked messages?
-Are the sliding window rate rules and W1 context checks implemented correctly?
-Is the benign13 calibration,  benign14–17 testing split reasonable, and are the attack-log matching rules fair?
-Are there any issues serious enough to change the dissertation's conclusions?
-
-
-
-The More Comprehensive Command
-- ~/modbus-env/bin/python scripts/reproduce_and_verify.py --dataset "/path/to/Modbus Dataset"
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+**`modbus_ids/rules.py`: the detectors.**
+
+| Rule | What it counts or checks | Reads Modbus? |
+|---|---|---|
+| L0 | All TCP packets to port 502 in a 0.1 s / 1 s window, including control packets | no |
+| L1 | TCP packets to port 502 that carry data | no |
+| L2 | Decoded Modbus requests (stacked requests count separately) | yes |
+| W0 | Every write request (FC 5, 6, 15, 16): the no-context baseline | yes |
+| W1 | Writes that are unusual: a (device, function, address) never written in normal traffic, an illegal FC5 value, or a burst of writes | yes |
+| LEN | Messages whose length or protocol fields break the Modbus specification | yes |
+
+`window_counts()` counts, for every event, how many events from the same source and
+destination fall in the previous 0.1 s or 1 s. `detect_rate()` raises an alert when that
+reaches the threshold.
+
+**Thresholds** come from normal traffic only: the highest value seen in the benign capture
+`normal-13` (10.74 hours), plus one. They're saved in `config/frozen_config.json` and never
+changed after that, so the attack results can't have influenced them. Benign captures 14–17
+were kept back for testing.
+
+**`modbus_ids/evaluate.py`: scoring.** It groups the attack-log rows into attack
+*episodes*. An episode only counts if the attacker's packets are actually in the capture.
+It then scores each detector in two ways: how many episodes it caught, and how many
+one-second intervals it flagged correctly or wrongly.
+
+---
+
+## Results (original experiment)
+
+From my reproduction report (`evidence/original_experiment/REPORT.txt`, generated
+24 Nov 2026). The full experiment was re-run and all 540 metric values (6 captures ×
+9 detector settings × 10 metrics) matched the earlier run exactly. That shows the results
+are reproducible. It doesn't prove the labels are perfect.
+
+**E1: flooding (compromised-SCADA capture, 10 flood episodes)**
+
+| Detector | Episodes caught |
+|---|---|
+| L0 (all TCP packets) | 0 / 10 |
+| L1 (TCP data packets) | 10 / 10 |
+| L2 (decoded Modbus requests) | 10 / 10 |
+
+L0 missed everything because normal traffic in `normal-13` had bursts of TCP resets (457
+packets in 0.1 s, 374 of them RST). That pushed its threshold to 458, far above the floods
+(45–140 packets).
+
+**E2: suspicious writes**
+
+| Capture | W0 (every write) | W1 (context) |
+|---|---|---|
+| compromised-SCADA, episodes caught | 579 / 579 | 579 / 579 |
+| compromised-SCADA, false-alarm 1 s intervals | 222 | 0 |
+| external, episodes caught | 17 / 17 | 16 / 17 |
+
+W1's one miss was a single FC5 write of 0 to coil 13: a target and value that also occur in
+normal traffic, and only one write, so nothing looked unusual.
+
+**LEN** matched 9 length-attack episodes in compromised-SCADA and 1 in external.
+
+**Normal traffic (held-out benign captures, false-alarm incidents)**
+
+| Detector | normal-14 | normal-15 | normal-16 | normal-17 |
+|---|---|---|---|---|
+| W0 (every write) | 190 | 504 | 225 | 386 |
+| W1 (context) | 0 | 0 | 0 | 0 |
+| L1 / L2 at 1 s | 5 / 5 | 0 / 0 | 0 / 0 | 0 / 0 |
+| L0 at 0.1 s | 0 | 0 | 0 | 2 |
+| LEN | 0 | 0 | 0 | 0 |
+
+`normal-16` and `normal-17` were never looked at before the final run. `normal-14` was seen
+during design (its false alarms are why I use a 0.1 s window), and `normal-15` was run once
+at 1 s, so those two aren't fully independent.
+
+Charts: `evidence/original_experiment/figures/` (copied from the reproduction run), for
+example ![Flood episodes detected](evidence/original_experiment/figures/e1_flood_episodes_detected.png)
+
+---
+
+## Decision Tree experiment (provisional)
+
+I also tried whether a small decision tree could learn a readable rule from per-window
+counts (requests, reads, writes). **Its labels are provisional:** a window was labelled
+suspicious if it had 3 or more requests, so the tree just re-learned that rule
+(`request_count <= 2.5`). It shows the pipeline works. It is **not** a validated attack
+detector. Proper labels would have to come from the attack logs, with training and testing
+on different captures.
+
+Results: [`ml_experiments/results/DECISION_TREE_RESULTS.md`](ml_experiments/results/DECISION_TREE_RESULTS.md).
+Re-run with `./demo.sh ml`.
+
+---
+
+## Repository layout
+
+```
+run.py                     command line: extract | calibrate | detect | experiment
+modbus_ids/                extract.py, rules.py, evaluate.py, experiment.py, show_results.py
+config/                    frozen_config.json (thresholds), experiment.json, rule_metadata.json
+tests/                     automated tests (python -m pytest)
+modbus-ids                 the command-line tool (wraps run.py)
+demo.sh, setup.sh          demo and offline setup
+publish.sh                 publish to GitHub with the right layout and permissions
+suricata/                  generated Suricata rules and how they were tested
+scripts/                   CLI, exporters and demo helpers (standard library only)
+requirements-lock.txt      exact package versions
+demo/expected/             what a demo run should produce
+evidence/                  saved outputs with their source and SHA-256
+ml_experiments/            Decision Tree scripts and results
+docs/PAUL_REVIEW.md        25-minute code walkthrough
+```
+
+Not in git: the dataset, `work/` (runs and large intermediate files), `vendor/` and
+`wheelhouse/`. To publish: `./publish.sh` (GitHub asks for a personal access token, not your
+password).
+
+## Reproducing the original experiment
+
+This needs the 7 original PCAPs (benign `normal-13` to `normal-17`, compromised-SCADA
+`veth291ab9a-0`, external `veth4edc015-0`) and the 4 attack logs, which aren't in this
+repository. Extract each PCAP to `work/<name>` with `python run.py extract`, then run
+`python run.py experiment config/experiment.json`. The recorded inputs are listed in
+`evidence/original_experiment/`.
+
+## Limitations
+
+- Thresholds come from one benign capture; a different choice would give different
+  thresholds.
+- W1 checks the destination, function and address of a write, not who sent it.
+- L0 counts TCP control packets on purpose, so bursts of resets in normal traffic set its
+  threshold very high. That's a weakness of the baseline, not a bug.
+- A message cut off at the very end of a capture file is marked incomplete, not counted as
+  a length attack.
+- The scoring leaves out uncertain intervals (around other attacks, or devices without a
+  log). That's stated in the results, but it does affect the numbers.
+- The Decision Tree labels are provisional (see above).
+
+## Data and credit
+
+CICModbusDataset2023, Canadian Institute for Cybersecurity, University of New Brunswick:
+<https://www.unb.ca/cic/datasets/modbus-2023.html>. The captures and attack logs are theirs.

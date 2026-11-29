@@ -1,0 +1,195 @@
+Reproduction and verification report - generated 2026-11-24 22:47:47
+Project dir: /home/mushtaq4/modbus-data/run/modbus-ids-prototype
+
+==============================================================================
+1. ENVIRONMENT AND AUTOMATED TESTS
+==============================================================================
+Python 3.12.3 | pandas 3.0.5 | numpy 2.5.3 | scapy 2.8.0
+frozen config: config/frozen_config.json sha256 ec19d423083950bfe8f9c548a1d34cbe128c74a8998aec7668e8af6f9f90b4f4
+archived run: config sha256 ec19d423083950bfe8f9c548a1d34cbe128c74a8998aec7668e8af6f9f90b4f4 | Python 3.13.16 | pandas 3.0.5 | scapy 2.8.0
+  frozen config unchanged since archived run: PASS
+pytest: 12 passed in 0.94s
+
+==============================================================================
+2. ATTACK LOGS (project copy vs copy inside the UNB dataset)
+==============================================================================
+compromised-scada_03-15-2023-1.csv     project 0703d796f3e9623d  dataset 0703d796f3e9623d  PASS
+compromised-scada_03-14-2023-2.csv     project a2051f588d19a0a6  dataset a2051f588d19a0a6  PASS
+compromised-scada_03-14-2023-3.csv     project 2f77392786da1646  dataset 2f77392786da1646  PASS
+external_02-01-2023-1.csv              project 75069d3594cb8d8b  dataset 75069d3594cb8d8b  PASS
+
+==============================================================================
+3. CAPTURE IDENTITY (extracted CSVs vs facts recorded by the archived run)
+==============================================================================
+benign13           packets  1176250 requests  110326 writes   327 duration  10.74 h  [2023-01-23 13:52:04.004076 -> 2023-01-24 00:36:26.656312]
+benign14           packets  1175169 requests  110337 writes   190 duration  10.76 h  [2023-01-24 00:36:26.656337 -> 2023-01-24 11:22:07.297408]
+benign15           packets  1176499 requests  110317 writes   504 duration  10.49 h  [2023-01-24 11:22:07.297430 -> 2023-01-24 21:51:34.577234]
+benign16           packets  1176461 requests  110353 writes   225 duration  10.46 h  [2023-01-24 21:51:34.577255 -> 2023-01-25 08:18:57.120616]
+benign17           packets  1176429 requests  110335 writes   386 duration  10.45 h  [2023-01-25 08:18:57.120630 -> 2023-01-25 18:45:58.596522]
+compromised_scada  packets  1171875 requests  124246 writes 61873 duration   8.35 h  [2023-03-15 02:01:08.009340 -> 2023-03-15 10:22:00.209985]
+external           packets   934171 requests  101600 writes 65621 duration  10.22 h  [2023-02-01 03:48:39.921382 -> 2023-02-01 14:02:00.226218]
+benign13 requests 110326 (recorded 110326): PASS
+benign13 writes   327 (recorded 327): PASS
+benign13 hours    10.74 (recorded 10.74): PASS
+Archived evaluation hours per capture vs this extraction (evaluation hours exclude 60 s at each edge):
+  benign14           archived  10.73 h
+  benign15           archived  10.46 h
+  benign16           archived  10.42 h
+  benign17           archived  10.42 h
+  compromised_scada  archived   8.31 h
+  external           archived  10.19 h
+
+==============================================================================
+4. INDEPENDENT RECALIBRATION ON benign13 (frozen config is NOT modified)
+==============================================================================
+written: reproduction/recalibrated_benign13.json
+value                                frozen   recomputed
+L0 threshold @0.1 s                     458          458  PASS
+L0 threshold @1.0 s                     458          458  PASS
+L1 threshold @0.1 s                       7            7  PASS
+L1 threshold @1.0 s                       7            7  PASS
+L2 threshold @0.1 s                       7            7  PASS
+L2 threshold @1.0 s                       7            7  PASS
+calibration_requests                 110326       110326  PASS
+calibration_writes                      327          327  PASS
+calibration_hours                     10.74        10.74  PASS
+W1 write-burst threshold                  2            2  PASS
+W1 known (dst, FC, address)               9            9  PASS
+OVERALL: frozen calibration independently reproduced: PASS
+
+==============================================================================
+5. FULL EXPERIMENT WITH THE ORIGINAL FROZEN CONFIG -> results/
+==============================================================================
+runtime 51.0 s, peak memory 880 MB
+          capture detector  TP  FP  FN   UNC  precision   recall       f1  episodes_observed  episodes_detected  raw_alerts  incidents  false_alarm_incidents  false_alarms_per_hour
+         benign14  L0@0.1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign14    L0@1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign14  L1@0.1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign14    L1@1s   0 204   0     0   0.000000      NaN      NaN                NaN                NaN           5          5                      5                  0.466
+         benign14  L2@0.1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign14    L2@1s   0 204   0     0   0.000000      NaN      NaN                NaN                NaN           5          5                      5                  0.466
+         benign14       W0   0 190   0     0   0.000000      NaN      NaN                NaN                NaN         190        190                    190                 17.711
+         benign14       W1   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign14      LEN   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign15  L0@0.1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign15    L0@1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign15  L1@0.1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign15    L1@1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign15  L2@0.1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign15    L2@1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign15       W0   0 504   0     0   0.000000      NaN      NaN                NaN                NaN         504        504                    504                 48.195
+         benign15       W1   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign15      LEN   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign16  L0@0.1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign16    L0@1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign16  L1@0.1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign16    L1@1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign16  L2@0.1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign16    L2@1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign16       W0   0 225   0     0   0.000000      NaN      NaN                NaN                NaN         225        225                    225                 21.587
+         benign16       W1   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign16      LEN   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign17  L0@0.1s   0   2   0     0   0.000000      NaN      NaN                NaN                NaN           2          2                      2                  0.192
+         benign17    L0@1s   0   2   0     0   0.000000      NaN      NaN                NaN                NaN           2          2                      2                  0.192
+         benign17  L1@0.1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign17    L1@1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign17  L2@0.1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign17    L2@1s   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign17       W0   0 386   0     0   0.000000      NaN      NaN                NaN                NaN         386        386                    386                 37.055
+         benign17       W1   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+         benign17      LEN   0   0   0     0        NaN      NaN      NaN                NaN                NaN           0          0                      0                  0.000
+compromised_scada  L0@0.1s   0   2  10   774   0.000000 0.000000 0.000000               10.0                0.0         105         32                      2                  0.241
+compromised_scada    L0@1s   0  16  10   774   0.000000 0.000000 0.000000               10.0                0.0         100         45                     15                  1.804
+compromised_scada  L1@0.1s  10   0   0   774   1.000000 1.000000 1.000000               10.0               10.0         579         34                      0                  0.000
+compromised_scada    L1@1s  10   0   0   774   1.000000 1.000000 1.000000               10.0               10.0         521         39                      0                  0.000
+compromised_scada  L2@0.1s  10   0   0   774   1.000000 1.000000 1.000000               10.0               10.0         586         41                      0                  0.000
+compromised_scada    L2@1s  10   0   0   774   1.000000 1.000000 1.000000               10.0               10.0         527         45                      0                  0.000
+compromised_scada       W0 614 222   0   170   0.734450 1.000000 0.846897              579.0              579.0         800        246                    222                 26.701
+compromised_scada       W1 614   0   0   170   1.000000 1.000000 1.000000              579.0              579.0         579         24                      0                  0.000
+compromised_scada      LEN   9   0   0  1559   1.000000 1.000000 1.000000                9.0                9.0           9          9                      0                  0.000
+         external  L0@0.1s   0   5   1 37109   0.000000 0.000000 0.000000                1.0                0.0          30          9                      0                  0.000
+         external    L0@1s   0   5   1 37109   0.000000 0.000000 0.000000                1.0                0.0           7          7                      0                  0.000
+         external  L1@0.1s   1   0   0 37109   1.000000 1.000000 1.000000                1.0                1.0          17          3                      0                  0.000
+         external    L1@1s   1   0   0 37109   1.000000 1.000000 1.000000                1.0                1.0          17          3                      0                  0.000
+         external  L2@0.1s   1   0   0 37109   1.000000 1.000000 1.000000                1.0                1.0          17          3                      0                  0.000
+         external    L2@1s   1   0   0 37109   1.000000 1.000000 1.000000                1.0                1.0          17          3                      0                  0.000
+         external       W0  95  64   0 37015   0.597484 1.000000 0.748031               17.0               17.0          82         68                      0                  0.000
+         external       W1  94   0   1 37015   1.000000 0.989474 0.994709               17.0               16.0          16          2                      0                  0.000
+         external      LEN   1   0   0 37539   1.000000 1.000000 1.000000                1.0                1.0           1          1                      0                  0.000
+
+==============================================================================
+6. COMPARISON WITH THE ARCHIVED RUN
+==============================================================================
+rows compared: 54; metric values compared: 540; differences: 0
+IDENTICAL to the archived run
+episodes_compromised_scada: archived 627 rows (623 observed), reproduced 627 rows (623 observed)
+  archived   by category/observed: {"bruteforce|False": 4, "bruteforce|True": 579, "flooding|True": 10, "length|True": 9, "payload|True": 7, "recon|True": 3, "replay|True": 8, "stacking|True": 7}
+  reproduced by category/observed: {"bruteforce|False": 4, "bruteforce|True": 579, "flooding|True": 10, "length|True": 9, "payload|True": 7, "recon|True": 3, "replay|True": 8, "stacking|True": 7}
+episodes_external: archived 55 rows (54 observed), reproduced 55 rows (54 observed)
+  archived   by category/observed: {"bruteforce|True": 17, "flooding|False": 1, "flooding|True": 1, "length|True": 1, "payload|True": 1, "recon|True": 32, "replay|True": 1, "stacking|True": 1}
+  reproduced by category/observed: {"bruteforce|True": 17, "flooding|False": 1, "flooding|True": 1, "length|True": 1, "payload|True": 1, "recon|True": 32, "replay|True": 1, "stacking|True": 1}
+
+==============================================================================
+7. L0 INVESTIGATION (supervisor question: why did L0 miss every flood?)
+==============================================================================
+(a) benign13: where does the L0 calibration maximum (457 per 0.1 s) come from?
+  pair 185.175.0.3 -> 185.175.0.8:502  peak 457 packets in window ending 2023-01-23 18:08:29.693366
+  pair 185.175.0.3 -> 185.175.0.4:502  peak 457 packets in window ending 2023-01-23 17:12:56.772799
+  pair 185.175.0.3 -> 185.175.0.5:502  peak 36 packets in window ending 2023-01-23 14:00:17.930506
+  composition of the peak window (457 packets): RST 374, ACK 68, SYN 5, PSH+ACK 5, FIN+ACK 5
+  packets with payload: 5; distinct source ports: 434
+  highest L0 count anywhere else in benign13 (>5 s away from that peak): 457 per 0.1 s
+  diagnostic only - L0 maximum if RST packets were excluded: 107 per 0.1 s (NOT used by any detector)
+
+(b) compromised SCADA: L0 / L1 / L2 peak counts inside each observed flooding episode
+     target                  start_utc  dur_s  log_rows  L0_peak  L0_thr  L1_peak  L1_thr  L2_peak  L2_thr
+185.175.0.4 2023-03-15 02:29:38.755000  0.010         8       84     458       76       7      172       7
+185.175.0.4 2023-03-15 05:28:12.098000  0.006         8       86     458       76       7      172       7
+185.175.0.4 2023-03-15 07:45:59.417000  0.007         8       87     458       75       7      159       7
+185.175.0.4 2023-03-15 08:11:59.424999  0.041         8       75     458       59       7      159       7
+185.175.0.4 2023-03-15 08:56:59.471999  0.004         8       87     458       76       7      172       7
+185.175.0.5 2023-03-15 07:12:22.987999  0.011         8       60     458       44       7      120       7
+185.175.0.5 2023-03-15 08:21:38.408999  0.009         8       72     458       59       7      120       7
+185.175.0.5 2023-03-15 08:56:25.265000  0.029         8      140     458      120       7      120       7
+185.175.0.5 2023-03-15 09:14:25.295000  0.013         8       71     458       56       7      120       7
+185.175.0.5 2023-03-15 10:02:25.315000  0.016         8       45     458       29       7      120       7
+
+(c) where L0@0.1s alerted in the compromised SCADA capture (all its raw alerts)
+  raw alerts: 105
+  by pair: {"185.175.0.3->185.175.0.4": 17, "185.175.0.3->185.175.0.5": 42, "185.175.0.3->185.175.0.8": 46}
+  peak counts: min 461, median 705, max 1170
+  TCP flags of packets inside L0 alert windows: ACK 55195, SYN 41174, PSH+ACK 41014, FIN+ACK 41013, RST 17400, RST+ACK 1603
+  seconds from each L0 alert to the nearest flood episode start: min 273.4, median 2597.8
+
+==============================================================================
+8. W1 ON EXTERNAL BRUTE-FORCE EPISODES (which one is missed, and why)
+==============================================================================
+observed brute-force episodes: 17; W0 detected 17; W1 detected 16
+MISSED by W1: target 185.175.0.4 2023-02-01 13:22:13.414999 -> 2023-02-01 13:22:13.414999 (2 log rows; W0 detected)
+  attacker write requests in the episode: 1
+   frame 916362 2023-02-01 13:22:13.415266 FC5 address 13 value 0.0 | in calibration context: True
+  max writes per 0.1 s in this episode: 1 (W1 burst threshold 2)
+  attack-log rows: Brute force or specific coil. Address: 13; Brute force or specific - Complete
+
+==============================================================================
+9. LEN ALERTS ON ATTACK CAPTURES
+==============================================================================
+compromised_scada: 9 LEN raw alerts
+        src         dst                  start_utc  events                                                                                                    explanation
+185.175.0.3 185.175.0.4 2023-03-15 02:49:38.767247       4 4 malformed Modbus message(s) from 185.175.0.3 to 185.175.0.4. Reason: 4 x Declared MBAP length exceeds ava...
+185.175.0.3 185.175.0.4 2023-03-15 03:25:38.775613       4 4 malformed Modbus message(s) from 185.175.0.3 to 185.175.0.4. Reason: 4 x Declared MBAP length exceeds ava...
+185.175.0.3 185.175.0.4 2023-03-15 06:32:56.331279       4 4 malformed Modbus message(s) from 185.175.0.3 to 185.175.0.4. Reason: 4 x Declared MBAP length exceeds ava...
+185.175.0.3 185.175.0.4 2023-03-15 09:24:59.477586       4 4 malformed Modbus message(s) from 185.175.0.3 to 185.175.0.4. Reason: 4 x Declared MBAP length exceeds ava...
+185.175.0.3 185.175.0.4 2023-03-15 10:03:59.501353       4 4 malformed Modbus message(s) from 185.175.0.3 to 185.175.0.4. Reason: 4 x Declared MBAP length exceeds ava...
+185.175.0.3 185.175.0.5 2023-03-15 02:22:31.459533       4 4 malformed Modbus message(s) from 185.175.0.3 to 185.175.0.5. Reason: 4 x Declared MBAP length exceeds ava...
+185.175.0.3 185.175.0.5 2023-03-15 03:52:38.915195       4 4 malformed Modbus message(s) from 185.175.0.3 to 185.175.0.5. Reason: 4 x Declared MBAP length exceeds ava...
+185.175.0.3 185.175.0.5 2023-03-15 09:43:25.309357       4 4 malformed Modbus message(s) from 185.175.0.3 to 185.175.0.5. Reason: 4 x Declared MBAP length exceeds ava...
+185.175.0.3 185.175.0.8 2023-03-15 04:03:36.595755       4 4 malformed Modbus message(s) from 185.175.0.3 to 185.175.0.8. Reason: 4 x Declared MBAP length exceeds ava...
+external: 1 LEN raw alerts
+        src         dst                  start_utc  events                                                                                                    explanation
+185.175.0.7 185.175.0.4 2023-02-01 13:04:30.442420       1 1 malformed Modbus message(s) from 185.175.0.7 to 185.175.0.4. Reason: 1 x Declared MBAP length exceeds ava...
+
+==============================================================================
+DONE
+==============================================================================
+total runtime 71 s. Report: reproduction/REPORT.txt. New results: results/ (archive untouched).

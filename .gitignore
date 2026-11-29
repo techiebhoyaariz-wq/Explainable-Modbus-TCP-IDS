@@ -1,0 +1,17 @@
+# --- added by the demo kit ---
+# installed packages and the offline bundle (rebuild with ./setup.sh)
+vendor/
+wheelhouse/
+.venv/
+# generated outputs and big intermediate files
+work/
+*.pcap
+*.pcapng
+demo/data/
+# Python and editor clutter
+__pycache__/
+*.pyc
+.pytest_cache/
+*.tar.gz
+*.zip
+*.bak

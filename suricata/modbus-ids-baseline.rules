@@ -1,0 +1,5 @@
+# Generated 2026-11-29 18:05 from frozen_config.json (calibrated on benign13).
+# Needs: app-layer.protocols.modbus.enabled: yes   (see suricata/README.md)
+
+# W0 baseline: every write (the no-context comparison point).
+alert modbus any any -> any 502 (msg:"MB-WRITE-000 Modbus write request"; flow:to_server,established; modbus: access write; classtype:misc-activity; priority:3; metadata: created_at 2026_11_29, project modbus_ids; sid:1000200; rev:1;)

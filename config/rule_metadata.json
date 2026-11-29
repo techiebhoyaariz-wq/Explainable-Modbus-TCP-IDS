@@ -1,0 +1,18 @@
+{
+  "_about": "Rule metadata used when exporting alerts (fast.log / eve.json). Detection logic and thresholds are NOT here; they are in modbus_ids/rules.py and config/frozen_config.json. Priority follows Suricata: 1 = high, 2 = medium, 3 = low. ATT&CK for ICS IDs must be checked against https://attack.mitre.org before citing them.",
+  "rules": {
+    "L0":  {"sid": 1000001, "rev": 1, "name": "GEN-TCP-RATE",  "msg": "TCP packet rate to Modbus port above benign maximum",
+            "classification": "Generic Rate Anomaly", "priority": 2, "attack": ["T0814"], "baseline": true},
+    "L1":  {"sid": 1000002, "rev": 1, "name": "GEN-DATA-RATE", "msg": "TCP data packet rate to Modbus port above benign maximum",
+            "classification": "Generic Rate Anomaly", "priority": 2, "attack": ["T0814"], "baseline": true},
+    "L2":  {"sid": 1000101, "rev": 1, "name": "MB-FLOOD-001",  "msg": "Modbus request flood",
+            "classification": "Denial of Service", "priority": 1, "attack": ["T0814"], "baseline": false},
+    "W0":  {"sid": 1000200, "rev": 1, "name": "MB-WRITE-000",  "msg": "Modbus write request",
+            "classification": "Policy", "priority": 3, "attack": [], "baseline": true},
+    "W1":  {"sid": 1000201, "rev": 1, "name": "MB-WRITE-001",  "msg": "Unusual Modbus write",
+            "classification": "Unauthorized Command", "priority": 1, "attack": ["T0855"], "baseline": false,
+            "attack_if_burst": ["T0806"]},
+    "LEN": {"sid": 1000301, "rev": 1, "name": "MB-LEN-001",    "msg": "Malformed Modbus message",
+            "classification": "Protocol Anomaly", "priority": 2, "attack": [], "baseline": false}
+  }
+}

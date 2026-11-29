@@ -1,0 +1,55 @@
+capture,detector,category,hours,TP,FP,FN,TN,UNC,FLAGGED_UNC,precision,recall,fpr,f1,raw_alerts,incidents,false_alarm_incidents,false_alarms_per_hour,capture_note,episodes_observed,episodes_detected,episodes_logged_not_observed
+benign14,L0@0.1s,flooding,10.73,0,0,0,115860,0,0,,,0.0,,0,0,0,0.0,seen during design in audit Test C (its false alarms motivated the 0.1 s window) - NOT leakage-free,,,
+benign14,L0@1s,flooding,10.73,0,0,0,115860,0,0,,,0.0,,0,0,0,0.0,seen during design in audit Test C (its false alarms motivated the 0.1 s window) - NOT leakage-free,,,
+benign14,L1@0.1s,flooding,10.73,0,0,0,115860,0,0,,,0.0,,0,0,0,0.0,seen during design in audit Test C (its false alarms motivated the 0.1 s window) - NOT leakage-free,,,
+benign14,L1@1s,flooding,10.73,0,204,0,115656,0,0,0.0,,0.0017607457276022785,,5,5,5,0.466,seen during design in audit Test C (its false alarms motivated the 0.1 s window) - NOT leakage-free,,,
+benign14,L2@0.1s,flooding,10.73,0,0,0,115860,0,0,,,0.0,,0,0,0,0.0,seen during design in audit Test C (its false alarms motivated the 0.1 s window) - NOT leakage-free,,,
+benign14,L2@1s,flooding,10.73,0,204,0,115656,0,0,0.0,,0.0017607457276022785,,5,5,5,0.466,seen during design in audit Test C (its false alarms motivated the 0.1 s window) - NOT leakage-free,,,
+benign14,W0,bruteforce,10.73,0,190,0,115670,0,0,0.0,,0.0016399102364923184,,190,190,190,17.711,seen during design in audit Test C (its false alarms motivated the 0.1 s window) - NOT leakage-free,,,
+benign14,W1,bruteforce,10.73,0,0,0,115860,0,0,,,0.0,,0,0,0,0.0,seen during design in audit Test C (its false alarms motivated the 0.1 s window) - NOT leakage-free,,,
+benign14,LEN,length,10.73,0,0,0,231720,0,0,,,0.0,,0,0,0,0.0,seen during design in audit Test C (its false alarms motivated the 0.1 s window) - NOT leakage-free,,,
+benign15,L0@0.1s,flooding,10.46,0,0,0,112941,0,0,,,0.0,,0,0,0,0.0,run once in Test C at 1 s only; did not influence design,,,
+benign15,L0@1s,flooding,10.46,0,0,0,112941,0,0,,,0.0,,0,0,0,0.0,run once in Test C at 1 s only; did not influence design,,,
+benign15,L1@0.1s,flooding,10.46,0,0,0,112941,0,0,,,0.0,,0,0,0,0.0,run once in Test C at 1 s only; did not influence design,,,
+benign15,L1@1s,flooding,10.46,0,0,0,112941,0,0,,,0.0,,0,0,0,0.0,run once in Test C at 1 s only; did not influence design,,,
+benign15,L2@0.1s,flooding,10.46,0,0,0,112941,0,0,,,0.0,,0,0,0,0.0,run once in Test C at 1 s only; did not influence design,,,
+benign15,L2@1s,flooding,10.46,0,0,0,112941,0,0,,,0.0,,0,0,0,0.0,run once in Test C at 1 s only; did not influence design,,,
+benign15,W0,bruteforce,10.46,0,504,0,112437,0,0,0.0,,0.0044625069726671445,,504,504,504,48.195,run once in Test C at 1 s only; did not influence design,,,
+benign15,W1,bruteforce,10.46,0,0,0,112941,0,0,,,0.0,,0,0,0,0.0,run once in Test C at 1 s only; did not influence design,,,
+benign15,LEN,length,10.46,0,0,0,225882,0,0,,,0.0,,0,0,0,0.0,run once in Test C at 1 s only; did not influence design,,,
+benign16,L0@0.1s,flooding,10.42,0,0,0,112566,0,0,,,0.0,,0,0,0,0.0,"clean held-out, never inspected",,,
+benign16,L0@1s,flooding,10.42,0,0,0,112566,0,0,,,0.0,,0,0,0,0.0,"clean held-out, never inspected",,,
+benign16,L1@0.1s,flooding,10.42,0,0,0,112566,0,0,,,0.0,,0,0,0,0.0,"clean held-out, never inspected",,,
+benign16,L1@1s,flooding,10.42,0,0,0,112566,0,0,,,0.0,,0,0,0,0.0,"clean held-out, never inspected",,,
+benign16,L2@0.1s,flooding,10.42,0,0,0,112566,0,0,,,0.0,,0,0,0,0.0,"clean held-out, never inspected",,,
+benign16,L2@1s,flooding,10.42,0,0,0,112566,0,0,,,0.0,,0,0,0,0.0,"clean held-out, never inspected",,,
+benign16,W0,bruteforce,10.42,0,225,0,112341,0,0,0.0,,0.001998827354618624,,225,225,225,21.587,"clean held-out, never inspected",,,
+benign16,W1,bruteforce,10.42,0,0,0,112566,0,0,,,0.0,,0,0,0,0.0,"clean held-out, never inspected",,,
+benign16,LEN,length,10.42,0,0,0,225132,0,0,,,0.0,,0,0,0,0.0,"clean held-out, never inspected",,,
+benign17,L0@0.1s,flooding,10.42,0,2,0,112501,0,0,0.0,,1.7777303716345343e-05,,2,2,2,0.192,"clean held-out, never inspected",,,
+benign17,L0@1s,flooding,10.42,0,2,0,112501,0,0,0.0,,1.7777303716345343e-05,,2,2,2,0.192,"clean held-out, never inspected",,,
+benign17,L1@0.1s,flooding,10.42,0,0,0,112503,0,0,,,0.0,,0,0,0,0.0,"clean held-out, never inspected",,,
+benign17,L1@1s,flooding,10.42,0,0,0,112503,0,0,,,0.0,,0,0,0,0.0,"clean held-out, never inspected",,,
+benign17,L2@0.1s,flooding,10.42,0,0,0,112503,0,0,,,0.0,,0,0,0,0.0,"clean held-out, never inspected",,,
+benign17,L2@1s,flooding,10.42,0,0,0,112503,0,0,,,0.0,,0,0,0,0.0,"clean held-out, never inspected",,,
+benign17,W0,bruteforce,10.42,0,386,0,112117,0,0,0.0,,0.003431019617254651,,386,386,386,37.055,"clean held-out, never inspected",,,
+benign17,W1,bruteforce,10.42,0,0,0,112503,0,0,,,0.0,,0,0,0,0.0,"clean held-out, never inspected",,,
+benign17,LEN,length,10.42,0,0,0,225006,0,0,,,0.0,,0,0,0,0.0,"clean held-out, never inspected",,,
+compromised_scada,L0@0.1s,flooding,8.31,0,2,10,89010,774,121,0.0,0.0,2.246888060036849e-05,0.0,105,32,2,0.241,attacker uses the legitimate SCADA IP; primary attack test,10.0,0.0,0.0
+compromised_scada,L0@1s,flooding,8.31,0,16,10,88996,774,182,0.0,0.0,0.0001797510448029479,0.0,100,45,15,1.804,attacker uses the legitimate SCADA IP; primary attack test,10.0,0.0,0.0
+compromised_scada,L1@0.1s,flooding,8.31,10,0,0,89012,774,604,1.0,1.0,0.0,1.0,579,34,0,0.0,attacker uses the legitimate SCADA IP; primary attack test,10.0,10.0,0.0
+compromised_scada,L1@1s,flooding,8.31,10,0,0,89012,774,615,1.0,1.0,0.0,1.0,521,39,0,0.0,attacker uses the legitimate SCADA IP; primary attack test,10.0,10.0,0.0
+compromised_scada,L2@0.1s,flooding,8.31,10,0,0,89012,774,611,1.0,1.0,0.0,1.0,586,41,0,0.0,attacker uses the legitimate SCADA IP; primary attack test,10.0,10.0,0.0
+compromised_scada,L2@1s,flooding,8.31,10,0,0,89012,774,621,1.0,1.0,0.0,1.0,527,45,0,0.0,attacker uses the legitimate SCADA IP; primary attack test,10.0,10.0,0.0
+compromised_scada,W0,bruteforce,8.31,614,222,0,88790,170,0,0.7344497607655502,1.0,0.002494045746640902,0.8468965517241379,800,246,222,26.701,attacker uses the legitimate SCADA IP; primary attack test,579.0,579.0,4.0
+compromised_scada,W1,bruteforce,8.31,614,0,0,89012,170,0,1.0,1.0,0.0,1.0,579,24,0,0.0,attacker uses the legitimate SCADA IP; primary attack test,579.0,579.0,4.0
+compromised_scada,LEN,length,8.31,9,0,0,178024,1559,0,1.0,1.0,0.0,1.0,9,9,0,0.0,attacker uses the legitimate SCADA IP; primary attack test,9.0,9.0,0.0
+external,L0@0.1s,flooding,10.19,0,5,1,72925,37109,34,0.0,0.0,6.855889208830385e-05,0.0,30,9,0,0.0,attacker has its own IP; reported separately (source IP is a confounder),1.0,0.0,1.0
+external,L0@1s,flooding,10.19,0,5,1,72925,37109,93,0.0,0.0,6.855889208830385e-05,0.0,7,7,0,0.0,attacker has its own IP; reported separately (source IP is a confounder),1.0,0.0,1.0
+external,L1@0.1s,flooding,10.19,1,0,0,72930,37109,94,1.0,1.0,0.0,1.0,17,3,0,0.0,attacker has its own IP; reported separately (source IP is a confounder),1.0,1.0,1.0
+external,L1@1s,flooding,10.19,1,0,0,72930,37109,94,1.0,1.0,0.0,1.0,17,3,0,0.0,attacker has its own IP; reported separately (source IP is a confounder),1.0,1.0,1.0
+external,L2@0.1s,flooding,10.19,1,0,0,72930,37109,94,1.0,1.0,0.0,1.0,17,3,0,0.0,attacker has its own IP; reported separately (source IP is a confounder),1.0,1.0,1.0
+external,L2@1s,flooding,10.19,1,0,0,72930,37109,94,1.0,1.0,0.0,1.0,17,3,0,0.0,attacker has its own IP; reported separately (source IP is a confounder),1.0,1.0,1.0
+external,W0,bruteforce,10.19,95,64,0,72866,37015,0,0.5974842767295597,1.0,0.0008775538187302893,0.748031496062992,82,68,0,0.0,attacker has its own IP; reported separately (source IP is a confounder),17.0,17.0,0.0
+external,W1,bruteforce,10.19,94,0,1,72930,37015,0,1.0,0.9894736842105263,0.0,0.9947089947089947,16,2,0,0.0,attacker has its own IP; reported separately (source IP is a confounder),17.0,16.0,0.0
+external,LEN,length,10.19,1,0,0,145860,37539,0,1.0,1.0,0.0,1.0,1,1,0,0.0,attacker has its own IP; reported separately (source IP is a confounder),1.0,1.0,0.0

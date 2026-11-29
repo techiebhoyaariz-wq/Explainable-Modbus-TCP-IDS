@@ -1,0 +1,1 @@
+rule_id,detector,window_s,src,dst,trigger_start_ts,trigger_end_ts,start_utc,end_utc,observed,expected,unit,events,function_codes,first_frame,last_frame,explanation
