@@ -1,4 +1,0 @@
-|--- request_count <= 2.50
-|   |--- class: 0
-|--- request_count >  2.50
-|   |--- class: 1

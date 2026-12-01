@@ -21,10 +21,13 @@ source "$ROOT/scripts/env.sh"
 
 FILES=(run.py README.md requirements.txt requirements-lock.txt pytest.ini setup.sh demo.sh modbus-ids publish.sh .gitignore
        modbus_ids/*.py config/frozen_config.json config/experiment.json config/rule_metadata.json
-       tests/*.py scripts/*.py scripts/env.sh docs suricata
+       tests/*.py scripts/*.py scripts/env.sh suricata
        ml_experiments/*.py ml_experiments/results ml_experiments/test_run
-       evidence demo/expected original_code ied_response_eval.py)
+       evidence demo/expected original_code)
 EXECUTABLE=(setup.sh demo.sh modbus-ids publish.sh)
+# Kept on your H-drive but not published: superseded or duplicate files.
+# (docs/PAUL_REVIEW.md and ied_response_eval.py are simply not in FILES above.)
+NOT_PUBLISHED=(scripts/show_alerts.py ml_experiments/test_run/decision_tree_rules.txt)
 
 step "Cloning" "$REPO_URL"
 rm -rf "$WORK"
@@ -37,6 +40,7 @@ present=()
 for f in "${FILES[@]}"; do [ -e "$f" ] && present+=("$f") || warn "not found, skipped: $f"; done
 cp --parents -r "${present[@]}" "$WORK/"
 cd "$WORK" || exit 1
+rm -f "${NOT_PUBLISHED[@]}"
 find . -path ./.git -prune -o -name '__pycache__' -prune -exec rm -rf {} + 2>/dev/null
 find . -path ./.git -prune -o -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +
 chmod 755 "${EXECUTABLE[@]}" 2>/dev/null

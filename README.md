@@ -70,6 +70,7 @@ On a fresh clone that has no `wheelhouse/`, run `./setup.sh --download` once wit
 ```bash
 ./modbus-ids extract capture.pcap work/cap/cap      # PCAP -> Modbus messages
 ./modbus-ids detect work/cap/cap                    # all rules; saved as work/runs/<UTC time>_cap/
+./modbus-ids watch                                  # full-screen console: replay the latest run (q quits)
 ./modbus-ids stream latest --delay 0.3              # alerts one at a time, oldest first, by severity colour
 ./modbus-ids show latest 4                          # full evidence for alert #4
 ./modbus-ids show latest --rule MB-LEN-001          # the first alert of a rule
@@ -78,8 +79,21 @@ On a fresh clone that has no `wheelhouse/`, run `./setup.sh --download` once wit
 ./modbus-ids --help
 ```
 
-This is how I'd work through alerts as an analyst: watch them come in (`stream`), then open
-the ones that matter (`show`). Progress goes to stderr as timestamped log lines and results
+This is how I'd work through alerts as an analyst: watch them come in (`watch` or `stream`),
+then open the ones that matter (`show`).
+
+**The console (`watch`).** A full-screen view that replays a saved run against the capture's
+own clock. The header stays pinned: Modbus messages inspected, alerts by severity (red
+critical, yellow medium, cyan info), uptime, the capture clock and a progress bar. Below it,
+alerts are grouped by rule, window, source and destination, so a repeated alert bumps the
+COUNT on one row (and PEAK keeps the highest value seen) instead of scrolling the screen away.
+The newest individual alerts are listed at the bottom with the ID to open in `show`. Keys:
+space pauses, `+`/`-` change speed, `q` quits and leaves a summary in the terminal.
+
+It is a replay, not live capture: detection has already run on the recorded PCAP, and the
+console reveals each message and alert at the time it happened in the capture. Idle gaps
+longer than 2 s are skipped, and the header shows how much was skipped. It uses only the
+standard library (the terminal's alternate screen, like `top`), so it needs nothing installed. Progress goes to stderr as timestamped log lines and results
 go to stdout, so either can be saved or piped. Colour is only used in a terminal (and never
 if `NO_COLOR` is set). The tool exits with 0 on success and 1 on an error.
 
@@ -106,9 +120,9 @@ Rule IDs, severities, classifications and ATT&CK for ICS techniques are in
 |---|---|---|---|
 | L0 GEN-TCP-RATE | 1000001 | medium | T0814 Denial of Service |
 | L1 GEN-DATA-RATE | 1000002 | medium | T0814 Denial of Service |
-| L2 MB-FLOOD-001 | 1000101 | high | T0814 Denial of Service |
-| W0 MB-WRITE-000 | 1000200 | low | – (baseline: every write) |
-| W1 MB-WRITE-001 | 1000201 | high | T0855 Unauthorized Command Message; T0806 Brute Force I/O when it's a burst |
+| L2 MB-FLOOD-001 | 1000101 | critical | T0814 Denial of Service |
+| W0 MB-WRITE-000 | 1000200 | info | – (baseline: every write) |
+| W1 MB-WRITE-001 | 1000201 | critical | T0855 Unauthorized Command Message; T0806 Brute Force I/O when it's a burst |
 | LEN MB-LEN-001 | 1000301 | medium | – |
 
 ---
@@ -249,7 +263,7 @@ requirements-lock.txt      exact package versions
 demo/expected/             what a demo run should produce
 evidence/                  saved outputs with their source and SHA-256
 ml_experiments/            Decision Tree scripts and results
-docs/PAUL_REVIEW.md        25-minute code walkthrough
+original_code/             my first prototype (parser, flood and write detectors, Decision Tree), as I wrote it
 ```
 
 Not in git: the dataset, `work/` (runs and large intermediate files), `vendor/` and

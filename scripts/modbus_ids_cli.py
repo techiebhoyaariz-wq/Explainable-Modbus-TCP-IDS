@@ -187,19 +187,19 @@ def export(alert_dir, meta):
     return per_rule, alerts, fast_p, eve_p
 
 
-SEV = {1: "high", 2: "medium", 3: "low"}
+SEV = {1: "critical", 2: "medium", 3: "info"}      # Suricata priority 1 / 2 / 3
 
 
 def print_table(per_rule, alerts, meta, limit):
     w = max([9] + [len(n) for n in per_rule])
-    print(f"{'RULE':<14} {'DETECTOR':<{w}} {'SEV':<7} {'ALERTS':>6}  {'FIRST SEEN (UTC)':<20} ATT&CK (ICS)")
+    print(f"{'RULE':<14} {'DETECTOR':<{w}} {'SEV':<8} {'ALERTS':>6}  {'FIRST SEEN (UTC)':<20} ATT&CK (ICS)")
     order = sorted(per_rule, key=lambda n: (DISPLAY.index(per_rule[n][0]) if per_rule[n][0] in DISPLAY else 9, n))
     for name in order:
         code, n, rows = per_rule[name]
         m = meta.get(code, {})
         first = min((float(r["trigger_start_ts"]) for r in rows), default=None)
         first_s = datetime.fromtimestamp(first, timezone.utc).strftime("%Y-%m-%d %H:%M:%S") if first else "-"
-        sev = SEV_COLOUR.get(m.get("priority"), str)(f"{SEV.get(m.get('priority'), '-'):<7}") if n else f"{SEV.get(m.get('priority'), '-'):<7}"
+        sev = SEV_COLOUR.get(m.get("priority"), str)(f"{SEV.get(m.get('priority'), '-'):<8}") if n else f"{SEV.get(m.get('priority'), '-'):<8}"
         print(f"{m.get('name', code):<14} {name:<{w}} {sev} {n:>6}  "
               f"{first_s:<20} {', '.join(m.get('attack', [])) or '-'}")
     if alerts and limit:
@@ -388,7 +388,7 @@ def one_line(e):
     name, _, msg = sig.partition(" ")
     obs = f"  observed {mi['observed']} / expected {mi['expected']}" if mi.get("observed") is not None else ""
     obs = obs if len(obs) < 60 else obs[:57] + "..."
-    tag = SEV_COLOUR.get(sev, str)(f"{SEV.get(sev, '?').upper():<6}")
+    tag = SEV_COLOUR.get(sev, str)(f"{SEV.get(sev, '?').upper():<8}")
     aid = DIM(f"#{int(mi.get('alert_id') or 0):04d}")
     return f"{aid}  {t:<23}  {tag}  {BOLD(f'{name:<13}')} {flow:<31}  {msg}{DIM(obs)}"
 
@@ -396,7 +396,7 @@ def one_line(e):
 def cmd_stream(a):
     p = resolve_eve(a.source)
     events = read_eve(p)
-    rank = {"high": 1, "medium": 2, "low": 3}[a.min_severity]
+    rank = {"critical": 1, "high": 1, "medium": 2, "info": 3, "low": 3}[a.min_severity]
     events = [e for e in events if e.get("alert", {}).get("severity", 3) <= rank]
     log("INFO", "stream", f"{len(events)} alerts from {short(p)} (severity >= {a.min_severity}), oldest first")
     counts = {}
@@ -410,6 +410,15 @@ def cmd_stream(a):
     print(f"{len(events)} alerts: " + ", ".join(SEV_COLOUR[k](f"{counts.get(k, 0)} {SEV[k]}") for k in (1, 2, 3)))
     print(DIM(f"inspect one:  modbus-ids show {a.source if a.source != 'latest' else 'latest'} <ID>"))
     return 0
+
+
+def cmd_watch(a):
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import tui
+    p = resolve_eve(a.source)
+    run_dir = os.path.dirname(p) if os.path.isfile(os.path.join(os.path.dirname(p), "run.json")) else None
+    src = "latest" if a.source == "latest" else short(a.source)
+    return tui.run(p, run_dir, ROOT, speed=a.speed, once=a.once, read_eve=read_eve, show_src=src)
 
 
 def cmd_show(a):
@@ -476,6 +485,7 @@ def main(argv=None):
         epilog="examples:\n"
                "  modbus-ids extract capture.pcap work/cap/cap\n"
                "  modbus-ids detect work/cap/cap                 # saved as work/runs/<time>_cap/\n"
+               "  modbus-ids watch                               # full-screen console (q quits, space pauses)\n"
                "  modbus-ids stream latest --delay 0.3           # watch alerts arrive, oldest first\n"
                "  modbus-ids show latest 4                       # full evidence for alert #4\n"
                "  modbus-ids stream suricata-out/eve.json        # works on Suricata's EVE output too\n"
@@ -502,7 +512,11 @@ def main(argv=None):
     st = sp.add_parser("stream", help="replay alerts one at a time, oldest first, coloured by severity")
     st.add_argument("source", nargs="?", default="latest", help="run folder, eve.json (ours or Suricata's), or 'latest'")
     st.add_argument("--delay", type=float, default=0.0, help="seconds between alerts (e.g. 0.3 to watch them arrive)")
-    st.add_argument("--min-severity", choices=["high", "medium", "low"], default="low")
+    st.add_argument("--min-severity", choices=["critical", "medium", "info", "high", "low"], default="info")
+    w = sp.add_parser("watch", help="full-screen console: replay a run with live stats and grouped alerts")
+    w.add_argument("source", nargs="?", default="latest", help="run folder, eve.json (ours or Suricata's), or 'latest'")
+    w.add_argument("--speed", type=float, default=5.0, help="capture seconds per real second (default 5; +/- while running)")
+    w.add_argument("--once", action="store_true", help="no animation: print the final grouped summary and exit")
     sh = sp.add_parser("show", help="full evidence for one or more alerts by ID")
     sh.add_argument("source", help="run folder, eve.json, or 'latest'")
     sh.add_argument("ids", nargs="*", help="alert IDs as shown by `stream` (default: the first)")
@@ -520,7 +534,7 @@ def main(argv=None):
     for k in ("outdir", "alert_dir", "config", "pcap"):
         if getattr(a, k, None):
             setattr(a, k, os.path.abspath(getattr(a, k)))
-    return {"extract": cmd_extract, "detect": cmd_detect, "alerts": cmd_alerts, "stream": cmd_stream,
+    return {"extract": cmd_extract, "detect": cmd_detect, "alerts": cmd_alerts, "stream": cmd_stream, "watch": cmd_watch,
             "show": cmd_show, "suricata-rules": cmd_rules, "test": cmd_test}[a.cmd](a)
 
 

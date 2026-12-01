@@ -6,8 +6,9 @@
 #   ./demo.sh tests      automated tests
 #   ./demo.sh parse      decode the demo capture (live)
 #   ./demo.sh detect     run every rule on it (live)
-#   ./demo.sh alerts     replay the alerts one by one, then full evidence for the key ones
-#                        (./demo.sh alerts 3 7   shows alerts #3 and #7 in full)
+#   ./demo.sh alerts     full-screen console replaying the capture (q to close), then full
+#                        evidence for the key ones (./demo.sh alerts 3 7  shows #3 and #7)
+#   ./demo.sh watch      just the full-screen console (SPEED=10 ./demo.sh watch: faster)
 #   ./demo.sh suricata   the same calibration as Suricata rules (runs them if Suricata is installed)
 #   ./demo.sh ml         re-run the Decision Tree feasibility experiment (live)
 #   ./demo.sh results    the original E1/E2 results (saved, not re-run)
@@ -110,8 +111,15 @@ step_detect() {
 
 step_alerts() {
     [ -f "$ROOT/work/runs/LATEST" ] || { fail "no live run yet: run ./demo.sh parse, then ./demo.sh detect"; exit 1; }
-    step "Alerts" "replayed oldest first, as an analyst would see them arrive ($(rel "$(cat "$ROOT/work/runs/LATEST")"))"
-    "$TOOL" stream latest --delay "${DELAY:-0.25}" || exit 1
+    if [ -t 0 ] && [ -t 1 ] && [ -z "${NO_TUI:-}" ]; then
+        step "Alerts" "full-screen console replaying the capture ($(rel "$(cat "$ROOT/work/runs/LATEST")"))"
+        say "space pauses, + / - change speed, q closes it and carries on with the demo"
+        sleep "${TUI_PAUSE:-2}"
+        "$TOOL" watch latest --speed "${SPEED:-5}" || exit 1
+    else    # not an interactive terminal (or NO_TUI=1): one line per alert instead
+        step "Alerts" "replayed oldest first, as an analyst would see them arrive ($(rel "$(cat "$ROOT/work/runs/LATEST")"))"
+        "$TOOL" stream latest --delay "${DELAY:-0.25}" || exit 1
+    fi
     step "Triage" "full evidence for the first alert of each Modbus-aware rule"
     if [ $# -gt 0 ]; then "$TOOL" show latest "$@"
     else "$TOOL" show latest --rule MB-WRITE-001 MB-FLOOD-001 MB-LEN-001; fi
@@ -286,12 +294,14 @@ case "${1:-all}" in
     parse)   step_parse ;;
     detect)  step_detect ;;
     alerts)  shift; step_alerts "$@" ;;
+    watch)   [ -f "$ROOT/work/runs/LATEST" ] || { fail "no run yet: ./demo.sh detect first"; exit 1; }
+             "$TOOL" watch latest --speed "${SPEED:-5}" ;;
     ml)      step_ml ;;
     suricata) step_suricata ;;
     results) step_results ;;
     saved)   step_saved ;;
     full)    step_full ;;
     prepare) step_prepare ;;
-    -h|--help|help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//' ;;
-    *) fail "unknown step '$1'"; sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    -h|--help|help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) fail "unknown step '$1'"; sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
