@@ -1,5 +1,4 @@
 {
-  "_about": "Rule metadata used when exporting alerts (fast.log / eve.json). Detection logic and thresholds are NOT here; they are in modbus_ids/rules.py and config/frozen_config.json. Priority follows Suricata: 1 = high, 2 = medium, 3 = low. ATT&CK for ICS IDs must be checked against https://attack.mitre.org before citing them.",
   "rules": {
     "L0":  {"sid": 1000001, "rev": 1, "name": "GEN-TCP-RATE",  "msg": "TCP packet rate to Modbus port above benign maximum",
             "classification": "Generic Rate Anomaly", "priority": 2, "attack": ["T0814"], "baseline": true},

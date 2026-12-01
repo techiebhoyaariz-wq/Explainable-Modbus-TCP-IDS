@@ -1,100 +1,88 @@
-"""Generate a Suricata ruleset from the frozen calibration (standard library only).
-
-    python3 scripts/make_suricata_rules.py config/frozen_config.json suricata/
-
-Writes
-  suricata/modbus-ids.rules           deployable rules: unusual writes (allow-list), illegal
-                                      FC5 values, write bursts, request floods, malformed length
-  suricata/modbus-ids-baseline.rules  W0 baseline (every write), for comparison
-
-The same numbers as the Python IDS are used: thresholds and the list of normal writes come
-from config/frozen_config.json, so both engines are calibrated on the same benign capture.
-
-What Suricata can and cannot express (checked with Suricata 7.0.3; details in suricata/README.md):
-  * Suricata counts Modbus addresses from 1, so wire address 13 is written `address 14`.
-  * Suricata thresholds count in whole seconds: the 1 s thresholds carry over exactly; the
-    0.1 s windows do not (1 s is used, and the rule message says so).
-  * `threshold: type both` raises at most one alert per source per second once the count is
-    reached, so a flood gives one alert per second, not one per packet.
-  * The flood rule counts READ requests (`modbus: access read`); Suricata's modbus keyword
-    cannot express "read or write". The dataset's query floods are reads.
-  * A `pass` rule on Modbus switches off inspection for the rest of the connection in
-    Suricata 7, so the allow-list is written as explicit address checks instead.
-  * The allow-list and FC5 value checks read the first Modbus message in a TCP segment;
-    the Python IDS checks every stacked message.
-"""
 import json
 import os
 import sys
 from datetime import datetime
 
-SID = {"W0": 1000200, "W1": 1000201, "W1_VALUE": 1000202, "W1_BURST": 1000203,
-       "L2": 1000101, "LEN": 1000301, "PROTO": 1000302}
-COILS, HOLDING = {5, 15}, {6, 16}
+
+# writes Suricata rules using the same thresholds as my IDS (config/frozen_config.json)
+#   python3 scripts/make_suricata_rules.py config/frozen_config.json suricata/
+#
+# two things I found out by testing with Suricata 7.0.3:
+#  - a "pass" rule on Modbus stops Suricata checking the rest of the connection,
+#    so the normal writes are allowed with byte_test checks instead
+#  - Suricata thresholds count per second, so my 0.1 s windows become 1 s here
 
 
-def meta(*attack):
-    m = ["created_at " + datetime.now().strftime("%Y_%m_%d"), "project modbus_ids"]
-    m += [f"mitre_technique_id {t}" for t in attack]
-    return "metadata: " + ", ".join(m) + ";"
-
-
-def main(cfg_path, outdir):
-    cfg = json.load(open(cfg_path))
+def main(config_path, outdir):
+    cfg = json.load(open(config_path))
     os.makedirs(outdir, exist_ok=True)
-    l2 = int(cfg["rate"]["L2"]["1.0"])          # alert when count in 1 s >= l2
+
+    flood = int(cfg["rate"]["L2"]["1.0"])           # same as L2 at 1 s
     burst = int(cfg["write_burst"]["threshold"])
-    known = cfg.get("known_writes", [])
-    hdr = (f"# Generated {datetime.now():%Y-%m-%d %H:%M} from {os.path.basename(cfg_path)} "
-           f"(calibrated on {', '.join(os.path.basename(p) for p in cfg.get('calibration_inputs', []))}).\n"
-           "# Needs: app-layer.protocols.modbus.enabled: yes   (see suricata/README.md)\n")
-    rules, rev = [hdr], 1
-    # Allow-list as explicit checks (a Suricata `pass` rule on Modbus switches off inspection
-    # for the rest of the connection, which would hide attacks that follow a normal write).
-    rules.append("# --- MB-WRITE-001 (W1): writes to a (device, function, address) never seen in calibration ---")
-    by_dst = {}
-    for dst, fc, addr in known:
-        by_dst.setdefault(dst, {}).setdefault(int(fc), set()).add(int(addr))
-    n = 0
-    for dst in sorted(by_dst):
+
+    # writes that happen in normal traffic, per device and function code
+    normal = {}
+    for dst, fc, addr in cfg["known_writes"]:
+        normal.setdefault(dst, {}).setdefault(int(fc), set()).add(int(addr))
+
+    header = [f"# made {datetime.now():%Y-%m-%d} by scripts/make_suricata_rules.py from {os.path.basename(config_path)}",
+              "# needs the Modbus parser turned on: app-layer.protocols.modbus.enabled: yes", ""]
+
+    rules = list(header)
+
+    # W1: a write to an address that isn't written in normal traffic
+    # byte 7 of the message is the function code, bytes 8-9 the address
+    sid = 1000210
+    for dst in sorted(normal):
         for fc in (5, 6, 15, 16):
-            addrs = sorted(by_dst[dst].get(fc, ()))
-            tests = "".join(f"byte_test:2,!=,{a},8; " for a in addrs)
-            what = (f"address not in {addrs}" if addrs else "function never written to this device")
+            addresses = sorted(normal[dst].get(fc, []))
+            checks = "".join(f"byte_test:2,!=,{a},8; " for a in addresses)
+            if addresses:
+                what = f"address not in {addresses}"
+            else:
+                what = "function never written to this device"
+
             rules.append(f'alert tcp any any -> {dst} 502 (msg:"MB-WRITE-001 Unusual Modbus write FC{fc} to {dst} ({what})"; '
-                         f'flow:to_server,established; content:"|{fc:02x}|"; offset:7; depth:1; {tests}'
-                         f'classtype:misc-attack; priority:1; {meta("T0855")} sid:{1000210 + n}; rev:{rev};)')
-            n += 1
-    others = ",".join(sorted(by_dst))
-    dst_sel = f"![{others}]" if others else "any"
-    rules += [
-        f'alert modbus any any -> {dst_sel} 502 (msg:"MB-WRITE-001 Unusual Modbus write to a device never written in calibration"; '
-        f'flow:to_server,established; modbus: access write; classtype:misc-attack; priority:1; {meta("T0855")} sid:{SID["W1"]}; rev:{rev};)',
-        f'alert tcp any any -> any 502 (msg:"MB-WRITE-001 Illegal FC5 coil value (not 0x0000 or 0xFF00)"; '
-        f'flow:to_server,established; content:"|05|"; offset:7; depth:1; byte_test:2,!=,0,10; '
-        f'byte_test:2,!=,65280,10; classtype:misc-attack; priority:1; {meta("T0855")} sid:{SID["W1_VALUE"]}; rev:{rev};)',
-        f'alert modbus any any -> any 502 (msg:"MB-WRITE-001 Modbus write burst (>= {burst} writes per second)"; '
-        f'flow:to_server,established; modbus: access write; threshold: type both, track by_src, count {burst}, seconds 1; '
-        f'classtype:misc-attack; priority:1; {meta("T0806")} sid:{SID["W1_BURST"]}; rev:{rev};)',
-        "",
-        "# --- MB-FLOOD-001 (L2): Modbus requests per second at or above the benign maximum + 1 ---",
-        f'alert modbus any any -> any 502 (msg:"MB-FLOOD-001 Modbus read-request flood (>= {l2} requests per second)"; '
-        f'flow:to_server,established; modbus: access read; threshold: type both, track by_src, count {l2}, seconds 1; '
-        f'classtype:attempted-dos; priority:1; {meta("T0814")} sid:{SID["L2"]}; rev:{rev};)',
-        "",
-        "# --- MB-LEN-001 (LEN): Suricata's own Modbus decoder events ---",
-        f'alert modbus any any -> any any (msg:"MB-LEN-001 Malformed Modbus message (invalid length)"; '
-        f'app-layer-event:modbus.invalid_length; classtype:protocol-command-decode; priority:2; {meta()} sid:{SID["LEN"]}; rev:{rev};)',
-        f'alert modbus any any -> any any (msg:"MB-LEN-001 Malformed Modbus message (protocol id not 0)"; '
-        f'app-layer-event:modbus.invalid_protocol_id; classtype:protocol-command-decode; priority:2; {meta()} sid:{SID["PROTO"]}; rev:{rev};)',
-    ]
-    open(os.path.join(outdir, "modbus-ids.rules"), "w").write("\n".join(rules) + "\n")
-    base = [hdr, "# W0 baseline: every write (the no-context comparison point).",
-            f'alert modbus any any -> any 502 (msg:"MB-WRITE-000 Modbus write request"; flow:to_server,established; '
-            f'modbus: access write; classtype:misc-activity; priority:3; {meta()} sid:{SID["W0"]}; rev:{rev};)']
-    open(os.path.join(outdir, "modbus-ids-baseline.rules"), "w").write("\n".join(base) + "\n")
-    print(f"wrote {outdir}/modbus-ids.rules ({len(known)} allow-listed writes, flood >= {l2}/s, burst >= {burst}/s) "
-          f"and {outdir}/modbus-ids-baseline.rules")
+                         f'flow:to_server,established; content:"|{fc:02x}|"; offset:7; depth:1; {checks}'
+                         f'classtype:misc-attack; priority:1; sid:{sid}; rev:1;)')
+            sid += 1
+
+    # W1: any write to a device that never gets written to normally
+    devices = ",".join(sorted(normal))
+    rules.append(f'alert modbus any any -> ![{devices}] 502 (msg:"MB-WRITE-001 Unusual Modbus write to a device never written in calibration"; '
+                 f'flow:to_server,established; modbus: access write; classtype:misc-attack; priority:1; sid:1000201; rev:1;)')
+
+    # W1: FC5 can only be 0x0000 or 0xFF00
+    rules.append('alert tcp any any -> any 502 (msg:"MB-WRITE-001 Illegal FC5 coil value (not 0x0000 or 0xFF00)"; '
+                 'flow:to_server,established; content:"|05|"; offset:7; depth:1; byte_test:2,!=,0,10; '
+                 'byte_test:2,!=,65280,10; classtype:misc-attack; priority:1; sid:1000202; rev:1;)')
+
+    # W1: too many writes
+    rules.append(f'alert modbus any any -> any 502 (msg:"MB-WRITE-001 Modbus write burst (>= {burst} writes per second)"; '
+                 f'flow:to_server,established; modbus: access write; threshold: type both, track by_src, count {burst}, seconds 1; '
+                 f'classtype:misc-attack; priority:1; sid:1000203; rev:1;)')
+
+    # L2: flood (Suricata's keyword can only count reads or writes, the floods in the dataset are reads)
+    rules.append(f'alert modbus any any -> any 502 (msg:"MB-FLOOD-001 Modbus read-request flood (>= {flood} requests per second)"; '
+                 f'flow:to_server,established; modbus: access read; threshold: type both, track by_src, count {flood}, seconds 1; '
+                 f'classtype:attempted-dos; priority:1; sid:1000101; rev:1;)')
+
+    # LEN: Suricata's own Modbus parser already spots these
+    rules.append('alert modbus any any -> any any (msg:"MB-LEN-001 Malformed Modbus message (invalid length)"; '
+                 'app-layer-event:modbus.invalid_length; classtype:protocol-command-decode; priority:2; sid:1000301; rev:1;)')
+    rules.append('alert modbus any any -> any any (msg:"MB-LEN-001 Malformed Modbus message (protocol id not 0)"; '
+                 'app-layer-event:modbus.invalid_protocol_id; classtype:protocol-command-decode; priority:2; sid:1000302; rev:1;)')
+
+    with open(os.path.join(outdir, "modbus-ids.rules"), "w") as f:
+        f.write("\n".join(rules) + "\n")
+
+    # W0 baseline, every write, only for comparing
+    baseline = header + ['alert modbus any any -> any 502 (msg:"MB-WRITE-000 Modbus write request"; flow:to_server,established; '
+                         'modbus: access write; classtype:misc-activity; priority:3; sid:1000200; rev:1;)']
+    with open(os.path.join(outdir, "modbus-ids-baseline.rules"), "w") as f:
+        f.write("\n".join(baseline) + "\n")
+
+    print(f"wrote {outdir}/modbus-ids.rules and modbus-ids-baseline.rules (flood >= {flood}/s, write burst >= {burst}/s)")
 
 
 if __name__ == "__main__":

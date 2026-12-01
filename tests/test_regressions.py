@@ -1,4 +1,5 @@
-"""Regression tests for evaluation direction, labels, and empty outputs."""
+# checks on the scoring: direction of alerts, labels, and detectors with no alerts
+
 import pandas as pd
 import numpy as np
 
@@ -11,7 +12,7 @@ TARGET = "10.1.1.4"
 
 
 def packet_rows():
-    # 10-minute capture permits the evaluation's 60-second edge trimming.
+    # 10 minute capture, so there's something left after the 60 s edges are cut off
     return pd.DataFrame(dict(
         ts=T + np.arange(0, 601, 1.0),
         src=ATTACKER, dst=TARGET, dport=502, payload_len=12,

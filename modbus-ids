@@ -1,20 +1,11 @@
 #!/usr/bin/env bash
-# modbus-ids: command-line tool. Works from any folder.
-#   ./modbus-ids --help
-#   ./modbus-ids extract CAPTURE.pcap work/x/x
-#   ./modbus-ids detect work/x/x --outdir work/x/alerts
-#   ./modbus-ids alerts work/x/alerts [--format table|detail|fast|json] [--rule LEN W1]
-#   ./modbus-ids watch                 full-screen console replaying the latest run
-#   ./modbus-ids test
+# the command line tool, see ./modbus-ids --help
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=scripts/env.sh
 source "$ROOT/scripts/env.sh"
-case "${1:-}" in
-    alerts|watch|stream|show|-h|--help|--version|"")
-        # needs only the standard library: use the project's Python if available, else python3
-        if ensure_deps >/dev/null 2>&1; then exec "$PY" "$ROOT/scripts/modbus_ids_cli.py" "$@"; fi
-        exec python3 "$ROOT/scripts/modbus_ids_cli.py" "$@" ;;
-    *)
-        ensure_deps >&2 || exit 1
-        exec "$PY" "$ROOT/scripts/modbus_ids_cli.py" "$@" ;;
-esac
+
+if ensure_deps >&2; then
+    exec "$PY" "$ROOT/scripts/modbus_ids_cli.py" "$@"
+fi
+
+# no packages: the commands that only read saved alerts still work with plain python3
+exec python3 "$ROOT/scripts/modbus_ids_cli.py" "$@"

@@ -1,27 +1,3 @@
-"""modbus-ids watch: a full-screen console that replays a saved detection run.
-
-What you see
-  * a pinned header: Modbus messages inspected, alerts by severity, sensor uptime,
-    the capture's own clock and a progress bar
-  * a grouped alert table that updates in place: one row per (rule, window, source,
-    destination); repeats bump the COUNT, PEAK keeps the highest observed value, instead of adding a new line, the way a SOC
-    console or Suricata's thresholding keeps a flood readable
-  * the most recent individual alerts, with the ID to open in `modbus-ids show`
-
-What it is, honestly
-  A REPLAY. Detection already ran offline (`modbus-ids detect`) on a recorded PCAP.
-  This screen walks the capture's timestamps forward and reveals each message and each
-  alert at the moment it happened in the capture, so you can watch the attack unfold.
-  Long idle gaps are fast-forwarded and that is shown on screen.
-
-How it draws
-  Only the standard library. It switches the terminal to its "alternate screen"
-  (what `top` and `less` use), moves the cursor to the top-left and redraws every
-  line ~10 times a second. When you quit, your normal terminal comes back and a
-  summary is printed so it stays in the scrollback.
-
-Keys: q quit · space pause · + faster · - slower
-"""
 import bisect
 import csv
 import json
@@ -33,10 +9,16 @@ import sys
 import time
 from datetime import datetime, timezone
 
+# ./modbus-ids watch
+# full screen console that replays a run in time with the capture. Detection already ran,
+# this just shows each message and alert at the time it happened in the PCAP.
+# keys: q quit, space pause, + faster, - slower
+
+
 ESC = "\033["
 SEV_NAME = {1: "CRITICAL", 2: "MEDIUM", 3: "INFO"}
-SEV_CODE = {1: "1;31", 2: "1;33", 3: "36"}          # red, yellow, cyan
-GAP_S = 2.0                                          # capture seconds of silence worth skipping
+SEV_CODE = {1: "1;31", 2: "1;33", 3: "36"}    # red, yellow, cyan
+GAP_S = 2.0    # skip quiet gaps longer than this
 FPS = 10
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
@@ -45,13 +27,12 @@ def vlen(s):
     return len(ANSI.sub("", s))
 
 
-# ----------------------------------------------------------------------------- data
 def ts_of(e):
     return datetime.fromisoformat(e["timestamp"]).timestamp()
 
 
 def load_messages(run_dir, root):
-    """Timestamps of every Modbus message the detector inspected (sorted), or None."""
+    # times of every Modbus message that was checked, from the messages CSV of the run
     try:
         run = json.load(open(os.path.join(run_dir, "run.json")))
         prefix = run["input_prefix"]
@@ -96,7 +77,6 @@ def evidence(e):
     return txt
 
 
-# ----------------------------------------------------------------------------- drawing helpers
 class Pen:
     def __init__(self, colour):
         self.on = colour
@@ -132,13 +112,12 @@ class Console:
         lasts = [x[-1] for x in (self.msgs, self.ev_t) if x]
         self.t0, self.t1 = (min(firsts), max(lasts)) if firsts else (0, 0)
         self.t = self.t0 - 1e-6
-        self.n_ev = 0                     # alerts revealed so far
-        self.groups = {}                  # key -> dict
+        self.n_ev = 0    # alerts revealed so far
+        self.groups = {}    # one row per rule + flow
         self.skipped = 0.0
         self.paused = False
         self.started = time.monotonic()
 
-    # ---- replay state
     def done(self):
         return self.t >= self.t1
 
@@ -147,7 +126,7 @@ class Console:
             return
         t = self.t + wall_dt * self.speed
         nxt = self._next_after(self.t)
-        if nxt is not None and nxt - self.t > GAP_S:      # nothing happens for a while: jump
+        if nxt is not None and nxt - self.t > GAP_S:    # nothing happens for a while, so jump ahead
             self.skipped += (nxt - 0.05) - self.t
             t = max(t, nxt - 0.05)
         self.t = min(t, self.t1)
@@ -197,7 +176,6 @@ class Console:
             c[s] = c.get(s, 0) + 1
         return c
 
-    # ---- rendering
     def frame(self, width, height, live=True):
         P, W = self.pen, max(width, 80)
         inner = W - 4
@@ -209,7 +187,7 @@ class Console:
 
         def box_line(text, _ignored=None):
             pad = inner - vlen(text)
-            if pad < 0:                                   # never let a line wrap
+            if pad < 0:    # never let a line wrap
                 text = fit(ANSI.sub("", text), inner)
                 pad = 0
             return P("2", "│ ") + text + " " * pad + P("2", " │")
@@ -246,7 +224,7 @@ class Console:
         flow_w = max([15] + [len(f"{k[2]} → {k[3]}") + 1 for k in self.groups])
         cols = [("SEV", 10), ("RULE", 19), ("SOURCE → DEST", flow_w), ("COUNT", 7), ("PEAK", 7),
                 ("FIRST SEEN", 12), ("LAST SEEN", 12), ("ID", 6)]
-        for drop in ("FIRST SEEN", "PEAK", "LAST SEEN"):  # narrow terminal: evidence matters more
+        for drop in ("FIRST SEEN", "PEAK", "LAST SEEN"):  # narrow terminal, drop these first
             if inner - (sum(w for _, w in cols) + len(cols)) >= 34:
                 break
             cols = [c for c in cols if c[0] != drop]
@@ -308,7 +286,7 @@ class Console:
         return lines[:max(height, 10)]
 
     def summary(self):
-        """Plain grouped table for the scrollback after the console closes."""
+        # printed after the console closes so it stays in the terminal
         P = self.pen
         sev = self.by_sev()
         out = [P("1", f"{self.title}: ") + (f"{len(self.msgs):,} Modbus messages inspected, " if self.msgs else "")
@@ -324,7 +302,6 @@ class Console:
         return "\n".join(out)
 
 
-# ----------------------------------------------------------------------------- terminal loop
 def run(eve_path, run_dir, root, speed=5.0, once=False, read_eve=None, show_src="latest"):
     events = read_eve(eve_path)
     msgs, name = load_messages(run_dir, root) if run_dir else (None, None)
@@ -344,7 +321,7 @@ def run(eve_path, run_dir, root, speed=5.0, once=False, read_eve=None, show_src=
     out = sys.stdout
     try:
         tty.setcbreak(fd)
-        out.write(f"{ESC}?1049h{ESC}?25l{ESC}2J")       # alternate screen, hide cursor, clear
+        out.write(f"{ESC}?1049h{ESC}?25l{ESC}2J")    # alternate screen, hide cursor, clear
         last = time.monotonic()
         while True:
             now = time.monotonic()
@@ -368,7 +345,7 @@ def run(eve_path, run_dir, root, speed=5.0, once=False, read_eve=None, show_src=
     except KeyboardInterrupt:
         pass
     finally:
-        out.write(f"{ESC}?25h{ESC}?1049l")                # cursor back, normal screen back
+        out.write(f"{ESC}?25h{ESC}?1049l")    # cursor back, normal screen back
         out.flush()
         termios.tcsetattr(fd, termios.TCSADRAIN, saved)
     print(con.summary())

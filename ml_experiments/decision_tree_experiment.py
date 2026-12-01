@@ -53,7 +53,7 @@ for k in data:
         if fc == "0x5" or fc == "0x6" or fc == "0xf" or fc == "0x10":
             writes = writes + 1
         elif fc in ("0x1", "0x2", "0x3", "0x4"):
-            reads += 1
+            reads = reads + 1
 
     writer.writerow([src, dst, win, total, writes, reads])
     count += 1

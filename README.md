@@ -11,50 +11,78 @@ The traffic and attack logs are from CICModbusDataset2023, I didn't record them 
 The parser, rules, alerts and the scoring code are mine.
 
 
-## Setup
+## What you need
 
-You need Linux and Python 3.12 (I used the uni VDIs which have 3.12.3).
+- Linux with Python 3.12 (I used the uni VDIs, which have 3.12.3). It has to be 3.12,
+  the package versions are pinned for it. If `python3` is a different version but you have
+  3.12 installed somewhere, run things with `PYTHON=/path/to/python3.12` in front.
+- The Python venv module, only for the first download. On Ubuntu that's
+  `sudo apt install python3.12-venv` (the VDIs already have it).
+- Internet once, for the packages (about 400 MB).
+- For reproducing the experiment: the dataset, and about 2 GB of free disk space.
+
+
+## Setup
 
     git clone https://github.com/techiebhoyaariz-wq/Explainable-Modbus-TCP-IDS.git
     cd Explainable-Modbus-TCP-IDS
     ./setup.sh --download
 
-The first time needs internet to download the packages. It installs them into `vendor/`
-inside the project and runs the tests, you should get `15 passed`.
+This downloads the exact package versions in `requirements-lock.txt` into `wheelhouse/`,
+installs them into `vendor/` inside the project and runs the tests. It should end with
+`15 passed`. After this nothing needs the internet.
 
 I didn't use a venv because on the VDIs you get a different machine each login and the
-venv doesn't carry over. `vendor/` is inside the project folder so it does.
+venv doesn't carry over. `vendor/` is inside the project folder so it does. If the H-drive
+is nearly full it installs into `~/.cache/modbus-ids/` instead.
+
+If the packages ever get broken, `./setup.sh --force` deletes them and installs again.
 
 
-## Reproducing my results
+## Reproducing the whole experiment
 
-Download the dataset from https://www.unb.ca/cic/datasets/modbus-2023.html and unzip it.
-Then run:
+1. Download CICModbusDataset2023 from https://www.unb.ca/cic/datasets/modbus-2023.html and
+   unzip it anywhere. You want the folder that has `benign` and `attack` inside it.
 
-    ./reproduce.sh "/path/to/Modbus Dataset"
+2. Run:
 
-It checks the 7 captures and 4 attack logs are the same files I used (sha256), checks the
-thresholds file hasn't been changed, decodes everything, runs all the detectors and
-compares the numbers with my saved ones in `evidence/original_experiment/metrics.csv`.
+       ./reproduce.sh "/path/to/Modbus Dataset"
 
-Decoding takes a few minutes per capture. At the end you should see:
+   Use quotes, the folder name has a space in it.
 
-    1026 of 1026 values match the saved results
+That's it. The script does all of this by itself:
 
-If something is different it prints what and saves it in `work/reproduce/COMPARISON.txt`.
+- Checks the 7 captures and 4 attack logs I used are there and are the exact same files
+  (sha256). The captures are normal-13 to normal-17 from `benign/scada-hmi`, the
+  compromised SCADA capture `veth291ab9a-0.pcap` and the external capture
+  `veth4edc015-0.pcap`. If a file is missing or different it tells you which one and stops.
+- Checks `config/frozen_config.json` (the thresholds) hasn't been changed.
+- Decodes all 7 captures. This is the slow bit, a few minutes each, so maybe 20-30 minutes
+  in total. The decoded files go in `~/.cache/modbus-ids/reproduce/` and get reused if you
+  run it again, so a second run is quick.
+- Runs every detector on every capture with the frozen thresholds and scores them against
+  the attack logs.
+- Compares every number with my saved results in `evidence/original_experiment/metrics.csv`
+  and prints the E1/E2 results.
 
+At the end you should see:
 
-## Demo
+    1026 of 1026 values match the saved results (54 rows: captures x detector settings)
+      ok  reproduced, the numbers are the same as my original run
 
-The demo uses a short cut of the compromised IED capture so it runs in about a minute.
-The cut has to be made from the dataset first:
+The new results are saved in `work/reproduce/` (`metrics.csv`, `run_metadata.json`, the log
+and `COMPARISON.txt`). If anything is different, `COMPARISON.txt` lists the capture,
+detector, column, new value and my value.
 
-    FULL_PCAP="/path/to/Modbus Dataset/attack/compromised-ied/trust-scada-hmi/trust-scada-network-captures/veth3efd353-10.pcap" ./demo.sh prepare
-    ./demo.sh
+If it stops early:
 
-`./demo.sh help` shows the separate steps. `./demo.sh watch` opens the alert console,
-which replays the alerts in time with the capture (it's a replay, not live). Space pauses,
-+ and - change speed, q quits.
+- "can't find the dataset": the path is wrong, it should be the folder with `benign` and
+  `attack` in it.
+- "missing: ...": that file isn't at that place inside the dataset folder.
+- "different file: ...": you have a different version of that file, so the numbers can't
+  be expected to match.
+- "need Python 3.12": see "What you need".
+- "decoding ... failed" or "experiment failed": the message says which log file to look at.
 
 
 ## How it works
@@ -110,16 +138,50 @@ works but it's not a real detector yet, it would need labels from the attack log
 `./demo.sh ml` runs it.
 
 
-## Other captures
+## Using it on another capture
 
     ./modbus-ids extract capture.pcap work/cap/cap
     ./modbus-ids detect work/cap/cap
     ./modbus-ids watch
-    ./modbus-ids show latest 4
 
-Each run goes in `work/runs/`, with a `fast.log` and `eve.json` in Suricata's format.
-`./modbus-ids suricata-rules` writes the thresholds out as Suricata rules, see
-`suricata/README.md`.
+Each `detect` run goes in its own folder in `work/runs/`, with the alerts as CSV files, a
+`fast.log` and `eve.json` in Suricata's format, and `run.json` saying which input and config
+were used.
+
+
+## All the commands
+
+    ./setup.sh --download         first time: download the packages, install, run the tests
+    ./setup.sh                    install again from wheelhouse/ (no internet)
+    ./setup.sh --force            delete the installed packages and install again
+    ./reproduce.sh "<dataset>"    re-run the whole experiment and compare with my results
+
+    ./demo.sh                     the full demo, all the steps below in order
+    ./demo.sh check               is everything installed
+    ./demo.sh tests               run the tests
+    ./demo.sh parse               decode the demo capture
+    ./demo.sh detect              run all the rules on it
+    ./demo.sh alerts              replay the alerts in the console, then show a few in full
+    ./demo.sh suricata            write the Suricata rules (runs them too if Suricata is installed)
+    ./demo.sh ml                  re-run the decision tree
+    ./demo.sh results             my saved E1/E2 results
+    ./demo.sh watch               just the alerts console
+    ./demo.sh saved               saved outputs only, no dataset needed
+    ./demo.sh prepare             once: cut the demo capture out of the dataset
+    ./demo.sh help                this list
+
+    ./modbus-ids extract <pcap> <out>    decode a PCAP
+    ./modbus-ids detect <out>            run all the rules, saves a run in work/runs/
+    ./modbus-ids alerts [latest]         how many alerts each rule raised
+    ./modbus-ids stream                  list the alerts one by one
+    ./modbus-ids watch                   alerts console (space pause, +/- speed, q quit)
+    ./modbus-ids show latest 4           full evidence for alert 4
+    ./modbus-ids suricata-rules          write the thresholds out as Suricata rules
+    ./modbus-ids test                    run the tests
+
+    ./publish.sh                  how I put this on GitHub (you won't need it)
+
+`./suricata/README.md` explains the Suricata rules.
 
 
 ## Limitations

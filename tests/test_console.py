@@ -1,9 +1,10 @@
-"""The full-screen console (scripts/tui.py): grouping and replay order, no terminal needed."""
+# the alerts console (scripts/tui.py): grouping and replay order, no terminal needed
+
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
-import tui  # noqa: E402
+import tui
 
 
 def alert(i, t, sig, sev, src="10.0.0.1", dst="10.0.0.2", window=None, observed=None, expected=None):
@@ -17,7 +18,7 @@ def alert(i, t, sig, sev, src="10.0.0.1", dst="10.0.0.2", window=None, observed=
 def test_repeats_share_one_row_and_keep_the_peak():
     ev = [alert(1, 1.0, "MB-FLOOD-001 flood", 1, window=1, observed=9, expected=7),
           alert(2, 2.0, "MB-FLOOD-001 flood", 1, window=1, observed=35, expected=7),
-          alert(3, 3.0, "MB-FLOOD-001 flood", 1, window=0.1, observed=8, expected=7),   # other window
+          alert(3, 3.0, "MB-FLOOD-001 flood", 1, window=0.1, observed=8, expected=7),    # other window
           alert(4, 4.0, "MB-WRITE-000 write", 3, observed=1, expected="no writes")]
     con = tui.Console(ev, None, "t", speed=1, colour=False)
     con.finish()
@@ -34,7 +35,7 @@ def test_replay_reveals_alerts_in_capture_order_and_counts_messages():
     t0 = tui.ts_of(ev[1])
     msgs = [t0 - 0.5, t0, t0 + 1, t0 + 4]
     con = tui.Console(ev, msgs, "t", speed=1, colour=False)
-    con.advance(1.2)                                  # 1.2 s of capture time
+    con.advance(1.2)    # 1.2 s of capture time
     assert con.n_ev == 1 and con.events[0]["modbus_ids"]["alert_id"] == 2
     assert con.inspected() == 2
     con.finish()

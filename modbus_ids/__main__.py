@@ -1,25 +1,35 @@
-import argparse, json, os
+import argparse
+import json
+import os
 
 from . import rules
 from .extract import extract
 
 
+# python run.py extract | calibrate | detect | experiment
+
+
 def main():
     ap = argparse.ArgumentParser(prog="modbus_ids")
-
     sp = ap.add_subparsers(dest="cmd", required=True)
 
-    e = sp.add_parser("extract"); e.add_argument("pcap"); e.add_argument("out_prefix")
-
+    e = sp.add_parser("extract")
+    e.add_argument("pcap")
+    e.add_argument("out_prefix")
     e.add_argument("--port", type=int, default=502)
 
-    c = sp.add_parser("calibrate"); c.add_argument("prefixes", nargs="+"); c.add_argument("--out", required=True)
+    c = sp.add_parser("calibrate")
+    c.add_argument("prefixes", nargs="+")
+    c.add_argument("--out", required=True)
 
-    d = sp.add_parser("detect"); d.add_argument("prefix"); d.add_argument("--config", required=True)
-
+    d = sp.add_parser("detect")
+    d.add_argument("prefix")
+    d.add_argument("--config", required=True)
     d.add_argument("--outdir", required=True)
 
-    x = sp.add_parser("experiment"); x.add_argument("spec"); x.add_argument("--recalibrate", action="store_true")
+    x = sp.add_parser("experiment")
+    x.add_argument("spec")
+    x.add_argument("--recalibrate", action="store_true")
 
     a = ap.parse_args()
 
@@ -30,7 +40,6 @@ def main():
         print(json.dumps(rules.calibrate(a.prefixes, a.out), indent=2))
 
     elif a.cmd == "detect":
-
         cfg = json.load(open(a.config))
         os.makedirs(a.outdir, exist_ok=True)
         base = os.path.basename(a.prefix)
