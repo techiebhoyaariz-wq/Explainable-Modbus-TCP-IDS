@@ -1,6 +1,6 @@
 # Explainable Modbus/TCP IDS
 
-This is my final year project (BSc Cyber Security, Lancaster University).
+This is my final year project 
 
 Modbus/TCP has no authentication, so anyone on the network can send commands to a PLC.
 My tool reads recorded Modbus traffic, decodes the messages and raises alerts for
