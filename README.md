@@ -48,17 +48,17 @@ If the packages ever get broken, `./setup.sh --force` deletes them and installs 
 
        ./reproduce.sh "/path/to/Modbus Dataset"
 
-   Use quotes, the folder name has a space in it.
+   (keep the quotes, the folder name has a space in it)
 
-That's it. The script does all of this by itself:
+The script then does everything itself:
 
 - Checks the 7 captures and 4 attack logs I used are there and are the exact same files
   (sha256). The captures are normal-13 to normal-17 from `benign/scada-hmi`, the
   compromised SCADA capture `veth291ab9a-0.pcap` and the external capture
   `veth4edc015-0.pcap`. If a file is missing or different it tells you which one and stops.
 - Checks `config/frozen_config.json` (the thresholds) hasn't been changed.
-- Decodes all 7 captures. This is the slow bit, a few minutes each, so maybe 20-30 minutes
-  in total. The decoded files go in `~/.cache/modbus-ids/reproduce/` and get reused if you
+- Decodes all 7 captures. This takes a few minutes each, so about 20-30 minutes in
+  total. The decoded files go in `~/.cache/modbus-ids/reproduce/` and get reused if you
   run it again, so a second run is quick.
 - Runs every detector on every capture with the frozen thresholds and scores them against
   the attack logs.
@@ -83,6 +83,20 @@ If it stops early:
   be expected to match.
 - "need Python 3.12": see "What you need".
 - "decoding ... failed" or "experiment failed": the message says which log file to look at.
+
+
+## Demo
+
+The demo uses a short cut of the compromised IED capture so it runs in about a minute.
+The cut isn't in the repo, it has to be made from the dataset once first:
+
+    FULL_PCAP="/path/to/Modbus Dataset/attack/compromised-ied/trust-scada-hmi/trust-scada-network-captures/veth3efd353-10.pcap" ./demo.sh prepare
+    ./demo.sh
+
+Without the dataset `./demo.sh saved` still shows my saved alerts and results.
+
+`./demo.sh watch` opens the alert console. It replays the alerts in time with the capture,
+so it's a replay and not live. Space pauses, + and - change speed, q quits.
 
 
 ## How it works
@@ -189,7 +203,7 @@ were used.
 - Thresholds come from one normal capture only.
 - W1 looks at where a write goes, not who sent it.
 - The scoring skips intervals near other attacks, which changes the numbers a bit.
-- The decision tree labels aren't real (see above).
+- The decision tree labels are made up (see above).
 
 
 ## Dataset
