@@ -39,16 +39,39 @@ is nearly full it installs into `~/.cache/modbus-ids/` instead.
 If the packages ever get broken, `./setup.sh --force` deletes them and installs again.
 
 
-## Reproducing the whole experiment
+## Getting the dataset
+
+Reproducing the experiment and preparing the demo both need the dataset. Without it only
+`./demo.sh saved` works (see Demo).
 
 1. Download CICModbusDataset2023 from https://www.unb.ca/cic/datasets/modbus-2023.html and
-   unzip it anywhere. You want the folder that has `benign` and `attack` inside it.
+   unzip it anywhere. If there are more zip files inside, unzip those as well.
 
-2. Run:
+2. Tell the terminal where it is. You want the folder that has `benign` and `attack`
+   inside it, it's normally called `Modbus Dataset`:
 
-       ./reproduce.sh "/path/to/Modbus Dataset"
+       DATASET="/path/to/Modbus Dataset"
 
-   (keep the quotes, the folder name has a space in it)
+   (change the path to yours and keep the quotes, the folder name has a space in it)
+
+3. Check it's the right folder before running anything:
+
+       ls "$DATASET/benign/scada-hmi/scada-hmi-network-capture/veth5bbeaa2-normal-13.pcap"
+
+   If that prints the file name you're good. If it says "No such file or directory" the
+   path is wrong or the unzip didn't finish. This finds where the file really is:
+
+       find ~ -name "veth5bbeaa2-normal-13.pcap" 2>/dev/null
+
+   `DATASET` is everything in that result before `/benign/`.
+
+The commands below use `$DATASET`. It's forgotten when you close the terminal, so set it
+again (step 2) in a new one.
+
+
+## Reproducing the whole experiment
+
+    ./reproduce.sh "$DATASET"
 
 The script then does everything itself:
 
@@ -74,15 +97,87 @@ The new results are saved in `work/reproduce/` (`metrics.csv`, `run_metadata.jso
 and `COMPARISON.txt`). If anything is different, `COMPARISON.txt` lists the capture,
 detector, column, new value and my value.
 
-If it stops early:
+### If it stops early
 
-- "can't find the dataset": the path is wrong, it should be the folder with `benign` and
-  `attack` in it.
-- "missing: ...": that file isn't at that place inside the dataset folder.
-- "different file: ...": you have a different version of that file, so the numbers can't
-  be expected to match.
-- "need Python 3.12": see "What you need".
-- "decoding ... failed" or "experiment failed": the message says which log file to look at.
+Anything that says `error` stops the script there. The experiment doesn't carry on and you
+don't get results until it's fixed. Fix it, then run the same command again:
+
+    ./reproduce.sh "$DATASET"
+
+It picks up where it stopped, captures that are already decoded aren't decoded again.
+
+**`can't find the dataset`**
+
+The folder you gave doesn't exist. Set `DATASET` again and check it (steps 2 and 3 of
+"Getting the dataset"). A typo or missing quotes are the usual reasons.
+
+**`missing: benign/scada-hmi/...`** (or any other path)
+
+The folder exists but that file isn't inside it.
+
+- Every file listed as missing: it's the wrong folder, or the dataset wasn't fully
+  unzipped. Find where the files really are:
+
+      find ~ -name "veth5bbeaa2-normal-13.pcap" 2>/dev/null
+
+  Set `DATASET` to everything in the result before `/benign/`. If it finds nothing, the
+  captures aren't on the machine, unzip or download the dataset again.
+- Only one or two missing: the unzip was cut short (often a full disk, check with `df -h`).
+  Unzip the dataset again.
+
+**`different file: ...`**
+
+The file is there but it isn't byte for byte the one I used, normally a broken download or
+unzip. Delete that file, unzip it from the dataset zip again and re-run. If it still says
+different, download the dataset again.
+
+**`config/frozen_config.json has been changed`**
+
+The thresholds file was edited. Put my version back:
+
+    git checkout config/frozen_config.json
+
+**`need Python 3.12`**
+
+The script couldn't find Python 3.12. See if it's installed:
+
+    python3.12 --version
+
+If that prints a version, run it like this:
+
+    PYTHON="$(command -v python3.12)" ./reproduce.sh "$DATASET"
+
+If it says command not found, install it first (Ubuntu: `sudo apt install python3.12 python3.12-venv`).
+
+**`packages aren't installed and there's no wheelhouse/ folder`** or **`couldn't install the packages`**
+
+Setup wasn't run or didn't finish. Run it and wait for `15 passed`:
+
+    ./setup.sh --download
+
+**`decoding <name> failed, see <file>.log`**
+
+One capture couldn't be decoded. The error shows the log file, the reason is at the bottom:
+
+    tail -20 ~/.cache/modbus-ids/reproduce/work/<name>.log
+
+- "No space left on device": free up space (it needs about 2 GB) and re-run.
+- "Killed" or "MemoryError": the machine ran out of memory. Close other programs and re-run.
+- Anything else: please send me that log.
+
+**`experiment failed, see .../experiment.log`**
+
+Decoding worked but the detector run crashed. Same thing:
+
+    tail -20 ~/.cache/modbus-ids/reproduce/experiment.log
+
+If it's not disk space or memory, send me the log.
+
+**`warning  some values are different`** (right at the end)
+
+This one isn't a crash. The experiment ran all the way through but some of your numbers
+aren't the same as mine. They're listed in `work/reproduce/COMPARISON.txt`. It shouldn't
+happen when all 11 files passed the check in step 1, so send me that file if it does.
 
 
 ## Demo
@@ -90,8 +185,11 @@ If it stops early:
 The demo uses a short cut of the compromised IED capture so it runs in about a minute.
 The cut isn't in the repo, it has to be made from the dataset once first:
 
-    FULL_PCAP="/path/to/Modbus Dataset/attack/compromised-ied/trust-scada-hmi/trust-scada-network-captures/veth3efd353-10.pcap" ./demo.sh prepare
+    FULL_PCAP="$DATASET/attack/compromised-ied/trust-scada-hmi/trust-scada-network-captures/veth3efd353-10.pcap" ./demo.sh prepare
     ./demo.sh
+
+The first line is one long command, copy all of it. It takes 2-3 minutes and only has to
+be done once.
 
 Without the dataset `./demo.sh saved` still shows my saved alerts and results.
 
